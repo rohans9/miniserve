@@ -1,0 +1,45 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "miniserve"
+version = "0.0.0"
+description = "Scheduling, admission and measurement layer on top of MLX"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = []
+
+[project.optional-dependencies]
+mlx = ["mlx==0.32.5", "mlx-lm==0.32.2"]
+dev = ["ruff==0.17.6", "mypy==2.4.1", "pytest==9.2.0", "hypothesis==6.170.27"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-m 'not mlx'"
+markers = ["mlx: needs a real MLX model; run locally only"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests", "scripts"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "RUF"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+mypy_path = "src"
+files = ["src/miniserve", "tests", "scripts"]
+
+[[tool.mypy.overrides]]
+module = ["mlx.*", "mlx_lm.*"]
+ignore_missing_imports = true
+follow_untyped_imports = true
+disallow_untyped_calls = false
+disallow_any_unimported = false
