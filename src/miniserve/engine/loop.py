@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 
@@ -13,6 +14,7 @@ from miniserve.sched_ref.scheduler import IterationPlan, Scheduler
 class StepResult:
     plan: IterationPlan
     end_time: float
+    decode: tuple[DecodeOutput, ...] = ()
 
 
 class Engine:
@@ -27,6 +29,8 @@ class Engine:
         self._scheduler = scheduler
         self._backend = backend
         self._step_duration = step_duration
+        self.scheduler_seconds = 0.0  # wall time spent in plan() + update(), all iterations
+        self.iterations = 0
 
     @property
     def scheduler(self) -> Scheduler:
@@ -39,7 +43,9 @@ class Engine:
 
     def step(self, now: float) -> StepResult:
         self.release_finished()
+        t0 = time.perf_counter()
         plan = self._scheduler.plan(now)
+        self.scheduler_seconds += time.perf_counter() - t0
         for seq_id in plan.admitted:
             request = self._scheduler.get(seq_id).request
             self._backend.add_sequence(
@@ -50,6 +56,9 @@ class Engine:
         ]
         decode: list[DecodeOutput] = self._backend.decode(plan.decode) if plan.decode else []
         end_time = now + self._step_duration(plan)
+        t0 = time.perf_counter()
         self._scheduler.update(prefill, decode, end_time)
+        self.scheduler_seconds += time.perf_counter() - t0
+        self.iterations += 1
         self.release_finished()
-        return StepResult(plan, end_time)
+        return StepResult(plan, end_time, tuple(decode))

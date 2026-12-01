@@ -1,0 +1,118 @@
+{
+  "model": "mlx-community/Llama-3.2-1B-Instruct-4bit",
+  "fixed": 0.004588720888113536,
+  "per_decode_seq": 0.0026370752868668077,
+  "per_prefill_token": 0.00023597175174110157,
+  "r_squared": 0.9917329843589024,
+  "max_abs_error_pct": 33.704513116338724,
+  "context_tokens": 96,
+  "repeats": 7,
+  "thermal": "Note: No thermal warning level has been recorded Note: No performance warning level has been recorded Note: No CPU power status has been recorded",
+  "rows": [
+    {
+      "decode_batch": 0,
+      "prefill_tokens": 32,
+      "median_s": 0.011953083099797368,
+      "predicted_s": 0.012139816943828787,
+      "error_pct": 1.5622232563127136
+    },
+    {
+      "decode_batch": 0,
+      "prefill_tokens": 128,
+      "median_s": 0.03221008297987282,
+      "predicted_s": 0.03479310511097454,
+      "error_pct": 8.019296729895961
+    },
+    {
+      "decode_batch": 0,
+      "prefill_tokens": 256,
+      "median_s": 0.06190599990077317,
+      "predicted_s": 0.06499748933383553,
+      "error_pct": 4.993844599905664
+    },
+    {
+      "decode_batch": 1,
+      "prefill_tokens": 0,
+      "median_s": 0.007540958002209663,
+      "predicted_s": 0.007225796174980344,
+      "error_pct": -4.1793340731637825
+    },
+    {
+      "decode_batch": 1,
+      "prefill_tokens": 32,
+      "median_s": 0.01876945816911757,
+      "predicted_s": 0.014776892230695594,
+      "error_pct": -21.271609987075525
+    },
+    {
+      "decode_batch": 1,
+      "prefill_tokens": 128,
+      "median_s": 0.03908300003968179,
+      "predicted_s": 0.037430180397841344,
+      "error_pct": -4.228998900192683
+    },
+    {
+      "decode_batch": 1,
+      "prefill_tokens": 256,
+      "median_s": 0.06893249996937811,
+      "predicted_s": 0.06763456462070234,
+      "error_pct": -1.8829076984765543
+    },
+    {
+      "decode_batch": 2,
+      "prefill_tokens": 0,
+      "median_s": 0.008502584183588624,
+      "predicted_s": 0.009862871461847151,
+      "error_pct": 15.998515849853083
+    },
+    {
+      "decode_batch": 2,
+      "prefill_tokens": 32,
+      "median_s": 0.019748375052586198,
+      "predicted_s": 0.0174139675175624,
+      "error_pct": -11.820757549964032
+    },
+    {
+      "decode_batch": 2,
+      "prefill_tokens": 128,
+      "median_s": 0.040350125171244144,
+      "predicted_s": 0.040067255684708154,
+      "error_pct": -0.7010374449534037
+    },
+    {
+      "decode_batch": 2,
+      "prefill_tokens": 256,
+      "median_s": 0.06984941684640944,
+      "predicted_s": 0.07027163990756916,
+      "error_pct": 0.6044761434274158
+    },
+    {
+      "decode_batch": 4,
+      "prefill_tokens": 0,
+      "median_s": 0.011321249883621931,
+      "predicted_s": 0.015137022035580767,
+      "error_pct": 33.704513116338724
+    },
+    {
+      "decode_batch": 4,
+      "prefill_tokens": 32,
+      "median_s": 0.02339504100382328,
+      "predicted_s": 0.02268811809129602,
+      "error_pct": -3.0216784506243592
+    },
+    {
+      "decode_batch": 4,
+      "prefill_tokens": 128,
+      "median_s": 0.04372800001874566,
+      "predicted_s": 0.04534140625844177,
+      "error_pct": 3.689641051510383
+    },
+    {
+      "decode_batch": 4,
+      "prefill_tokens": 256,
+      "median_s": 0.07803604193031788,
+      "predicted_s": 0.07554579048130278,
+      "error_pct": -3.1911555063732813
+    }
+  ]
+}

@@ -41,6 +41,11 @@ class DecodeOutput:
 
 
 class ModelBackend(ABC):
+    @property
+    def eos_token_ids(self) -> frozenset[int]:
+        """Token ids that end generation by default (empty when the backend has none)."""
+        return frozenset()
+
     @abstractmethod
     def tokenize(self, text: str) -> list[int]: ...
 

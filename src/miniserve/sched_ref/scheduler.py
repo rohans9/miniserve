@@ -13,6 +13,8 @@ Policy
   it. Every active sequence finishes within `max_tokens` decode steps, which frees blocks, and
   the request fits once the pool drains, because requests that could never fit are rejected
   on submission. `max_bypass=0` is strict FIFO.
+- `static_batching` is the baseline policy: a new batch is admitted only once every active
+  sequence has finished, so there are no mid-flight joins. `max_active_seqs=1` is sequential.
 - Each iteration spends at most `max_batch_tokens`: one token per running sequence first, then
   prompt chunks for prefilling sequences in admission order.
 """
@@ -39,6 +41,7 @@ class SchedulerConfig:
     max_batch_tokens: int = 2048
     max_queue: int = 64
     max_bypass: int = 8
+    static_batching: bool = False  # admit only when idle, i.e. no mid-flight joins
 
     def __post_init__(self) -> None:
         if min(self.total_blocks, self.block_size, self.max_active_seqs, self.max_queue) < 1:
@@ -78,6 +81,7 @@ class SchedulerStats:
     running: int
     free_blocks: int
     used_blocks: int
+    tokens_in_use: int  # prompt tokens prefilled plus tokens generated, over active sequences
     completed: int
     rejected: int
     cancelled: int
@@ -189,6 +193,7 @@ class Scheduler:
             running=states.count(S.RUNNING),
             free_blocks=self._blocks.free_blocks,
             used_blocks=self._blocks.used_blocks,
+            tokens_in_use=sum(s.prefilled + len(s.output_tokens) for s in self._active.values()),
             completed=self._totals[S.COMPLETED],
             rejected=self._totals[S.REJECTED],
             cancelled=self._totals[S.CANCELLED],
@@ -197,6 +202,8 @@ class Scheduler:
 
     def _admit(self, now: float) -> list[int]:
         admitted: list[int] = []
+        if self._config.static_batching and self._active:
+            return admitted
         skipped: list[Sequence] = []
         for seq in list(self._queue):
             if len(self._active) >= self._config.max_active_seqs:

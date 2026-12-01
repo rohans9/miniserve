@@ -1,3 +1,5 @@
+from typing import Any
+
 import pytest
 
 from miniserve.backends.base import DecodeOutput, PrefillOutput
@@ -8,8 +10,8 @@ from tests.unit.helpers import make_request
 S = RequestState
 
 
-def small_config(**overrides: int) -> SchedulerConfig:
-    values = {
+def small_config(**overrides: Any) -> SchedulerConfig:
+    values: dict[str, Any] = {
         "total_blocks": 8,
         "block_size": 16,
         "max_active_seqs": 2,
@@ -195,3 +197,14 @@ def test_update_ignores_unknown_sequences() -> None:
     sched = Scheduler(small_config())
     sched.update([PrefillOutput(9, 1, True)], [DecodeOutput(9, 1, True, "length")], 0.0)
     assert sched.stats().completed == 0
+
+
+def test_static_batching_admits_only_when_idle() -> None:
+    sched = Scheduler(SchedulerConfig(max_active_seqs=2, static_batching=True))
+    sched.submit(make_request(1, prompt_len=4, max_tokens=2), 0.0)
+    plan = sched.plan(0.0)
+    assert plan.admitted == (1,)
+    sched.submit(make_request(2, prompt_len=4, max_tokens=2), 0.0)
+    assert sched.plan(0.0).admitted == ()  # request 1 is still active, so 2 must wait
+    sched.cancel(1, 1.0)
+    assert sched.plan(1.0).admitted == (2,)

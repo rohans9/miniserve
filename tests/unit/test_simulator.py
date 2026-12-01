@@ -1,3 +1,6 @@
+import random
+from typing import Any
+
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
@@ -12,8 +15,8 @@ S = RequestState
 TERMINAL = {S.COMPLETED, S.REJECTED, S.CANCELLED, S.FAILED}
 
 
-def config(**overrides: int) -> SchedulerConfig:
-    values = {
+def config(**overrides: Any) -> SchedulerConfig:
+    values: dict[str, Any] = {
         "total_blocks": 32,
         "block_size": 16,
         "max_active_seqs": 4,
@@ -73,6 +76,24 @@ def test_cancellation_mid_flight_frees_everything() -> None:
     assert by_id[1].state is S.CANCELLED
     assert by_id[0].state is S.COMPLETED
     assert sim.scheduler.blocks.used_blocks == 0
+
+
+def test_large_run_with_many_cancellations_leaks_nothing() -> None:
+    rng = random.Random(3)
+    reqs = [
+        make_request(i, rng.randint(8, 64), rng.randint(8, 48), arrival_time=i * 0.01)
+        for i in range(1000)
+    ]
+    cancel_at = {
+        r.request_id: r.arrival_time + rng.uniform(0, 0.2) for r in reqs if rng.random() < 0.1
+    }
+    sim = Simulator(config(total_blocks=64, max_queue=1000), on_step=check_invariants)
+    result = sim.run(reqs, cancel_at=cancel_at)
+    assert len(result.records) == 1000
+    assert all(r.state in TERMINAL for r in result.records)
+    assert any(r.state is S.CANCELLED for r in result.records)
+    assert sim.scheduler.blocks.used_blocks == 0
+    assert sim.scheduler.stats().active == 0
 
 
 def requests_strategy() -> st.SearchStrategy[list[Request]]:

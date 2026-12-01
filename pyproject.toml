@@ -12,7 +12,18 @@ dependencies = []
 
 [project.optional-dependencies]
 mlx = ["mlx==0.32.5", "mlx-lm==0.32.2"]
-dev = ["ruff==0.17.6", "mypy==2.4.1", "pytest==9.2.0", "hypothesis==6.170.27"]
+api = ["fastapi==0.165.0", "uvicorn==0.55.0", "httpx==0.29.0"]
+bench = ["numpy==2.5.5", "matplotlib==3.11.2"]
+dev = [
+    "ruff==0.17.6",
+    "mypy==2.4.1",
+    "pytest==9.2.0",
+    "pytest-asyncio==1.5.0",
+    "hypothesis==6.170.27",
+    "fastapi==0.165.0",
+    "uvicorn==0.55.0",
+    "httpx==0.29.0",
+]
 
 [tool.setuptools.packages.find]
 where = ["src"]
@@ -21,6 +32,8 @@ where = ["src"]
 testpaths = ["tests"]
 pythonpath = ["src"]
 addopts = "-m 'not mlx'"
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
 markers = ["mlx: needs a real MLX model; run locally only"]
 
 [tool.ruff]
@@ -38,7 +51,7 @@ mypy_path = "src"
 files = ["src/miniserve", "tests", "scripts"]
 
 [[tool.mypy.overrides]]
-module = ["mlx.*", "mlx_lm.*"]
+module = ["mlx.*", "mlx_lm.*", "matplotlib.*"]
 ignore_missing_imports = true
 follow_untyped_imports = true
 disallow_untyped_calls = false

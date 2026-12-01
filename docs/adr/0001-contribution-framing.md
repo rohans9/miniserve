@@ -1,6 +1,6 @@
 # ADR 0001: Contribution framing: scheduling, admission and measurement on top of `mlx-lm`
 
-- Status: accepted (Phase 0)
+- Status: accepted
 - Date: 2026-12-01
 
 ## Context

@@ -1,0 +1,16 @@
+{"request_id": 1, "arrival_time": 0.10164897461642834, "prompt_len": 512, "max_tokens": 32, "seed": 2012046086}
+{"request_id": 2, "arrival_time": 0.35364202906154457, "prompt_len": 21, "max_tokens": 26, "seed": 704897386}
+{"request_id": 3, "arrival_time": 0.637153268859205, "prompt_len": 57, "max_tokens": 27, "seed": 1814555509}
+{"request_id": 4, "arrival_time": 0.7540591084838337, "prompt_len": 33, "max_tokens": 24, "seed": 646148430}
+{"request_id": 5, "arrival_time": 0.7723665946008907, "prompt_len": 54, "max_tokens": 96, "seed": 38103305}
+{"request_id": 6, "arrival_time": 1.2364658527915455, "prompt_len": 17, "max_tokens": 27, "seed": 1261635270}
+{"request_id": 7, "arrival_time": 2.238394590541494, "prompt_len": 63, "max_tokens": 20, "seed": 1239045675}
+{"request_id": 8, "arrival_time": 2.5672344174370236, "prompt_len": 55, "max_tokens": 96, "seed": 975779845}
+{"request_id": 9, "arrival_time": 2.765018361206826, "prompt_len": 44, "max_tokens": 28, "seed": 336316057}
+{"request_id": 10, "arrival_time": 2.920985578403136, "prompt_len": 64, "max_tokens": 31, "seed": 1313721039}
+{"request_id": 11, "arrival_time": 2.9334698355356976, "prompt_len": 512, "max_tokens": 20, "seed": 2002460042}
+{"request_id": 12, "arrival_time": 3.150860571111641, "prompt_len": 512, "max_tokens": 21, "seed": 785670851}
+{"request_id": 13, "arrival_time": 3.699839530321585, "prompt_len": 43, "max_tokens": 96, "seed": 1934607726}
+{"request_id": 14, "arrival_time": 4.1963714766499125, "prompt_len": 56, "max_tokens": 29, "seed": 535303927}
+{"request_id": 15, "arrival_time": 4.23236730026735, "prompt_len": 44, "max_tokens": 18, "seed": 1596500471}
+{"request_id": 16, "arrival_time": 4.355228509785274, "prompt_len": 28, "max_tokens": 22, "seed": 664679144}

@@ -1,4 +1,4 @@
-# Baseline report (Phase 0)
+# Baseline report
 
 ## 1. Machine and toolchain
 | Item | Value |

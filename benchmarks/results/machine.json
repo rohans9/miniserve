@@ -1,0 +1,9 @@
+{
+  "chip": "Apple M5",
+  "ram_bytes": 17179869184,
+  "macos": "26.6.2",
+  "python": "3.12.10",
+  "mlx": "0.32.5",
+  "mlx_lm": "0.32.2",
+  "thermal": "Note: No thermal warning level has been recorded Note: No performance warning level has been recorded Note: No CPU power status has been recorded"
+}

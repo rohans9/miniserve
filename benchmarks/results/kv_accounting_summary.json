@@ -1,0 +1,10 @@
+{
+  "model": "mlx-community/Llama-3.2-1B-Instruct-4bit",
+  "bytes_per_token": 32768,
+  "uniform_max_cache_error_pct": 0.0,
+  "max_cache_vs_padded_error_pct": 0.0,
+  "max_growth_over_cache_bytes": 577744,
+  "max_padding_waste_pct": 56.25,
+  "peak_mlx_bytes": 1306041588,
+  "thermal": "Note: No thermal warning level has been recorded Note: No performance warning level has been recorded Note: No CPU power status has been recorded"
+}

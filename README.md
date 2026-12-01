@@ -6,9 +6,12 @@ already provides. The contribution is the scheduler, admission control, KV block
 a load generator and benchmarks, not batching itself. See
 [ADR 0001](docs/adr/0001-contribution-framing.md) and [what we reuse from `mlx-lm`](docs/mlx_lm_reuse.md).
 
-**Status:** the GPU-free core of Tier 1 is built: request lifecycle, KV block manager, reference scheduler and a
-discrete-event simulator. MLX continuous batching, the HTTP API, the load generator and benchmarks are not built yet,
-so there are no benchmark results. Baseline measurements are in [docs/baseline_report.md](docs/baseline_report.md).
+**Status:** Tier 1 code is complete: request lifecycle, KV block manager, reference scheduler, simulator, MLX
+single-sequence and continuous-batching backends, HTTP API (OpenAI-style `/v1/completions`, SSE streaming,
+backpressure), Prometheus metrics, load generator, and benchmark/soak scripts. Greedy batched output matches a
+single-sequence reference. Full benchmark and soak results are not recorded yet; see
+[the benchmark report](docs/benchmark_report.md). Baseline measurements are in
+[docs/baseline_report.md](docs/baseline_report.md) and KV accounting in [docs/kv_accounting.md](docs/kv_accounting.md).
 
 ## Architecture
 
@@ -45,7 +48,7 @@ FastAPI layer ──► RequestManager (lifecycle, queue, streams)
 | Tier | Scope | Status |
 |---|---|---|
 | 0 | Model check, baseline, `mlx-lm` reuse analysis, scaffold, state machine | Done |
-| 1 | Block manager, FIFO scheduler with memory-aware admission, simulator, MLX continuous batching, API, load generator, metrics, benchmark report | In progress: block manager, scheduler and simulator done |
+| 1 | Block manager, FIFO scheduler with memory-aware admission, simulator, MLX continuous batching, API, load generator, metrics, benchmark report | Code done; benchmark and soak results pending |
 | 2 | Optional Rust core (PyO3), differential tests, chunked-prefill scheduling. Only if Tier 1 measurements justify it | Not started |
 | 3 | Stretch: `llama.cpp` baseline, extra scheduling policies, prefix caching | Not started |
 
@@ -64,16 +67,17 @@ Each tier starts only after the previous one is tested and benchmarked.
 
 | Path | Contents |
 |---|---|
-| `src/miniserve/` | Package: `backends/` (`ModelBackend`, simulated backend, cost model), `engine/` (request types, state machine, engine loop, simulator), `sched_ref/` (block manager, scheduler), and placeholders for `api/`, `metrics/`, `loadgen/` |
+| `src/miniserve/` | Package: `backends/` (`ModelBackend`, simulated, MLX and batched MLX backends, KV accounting, cost model), `engine/` (request state machine, engine loop, threaded service, simulator), `sched_ref/` (block manager, scheduler), `api/` (FastAPI app), `metrics/`, `loadgen/` |
 | `tests/` | Unit and property tests (hypothesis); real-model tests are marked `mlx` and excluded by default |
-| `scripts/` | Measurement scripts that need MLX |
-| `docs/` | Baseline report, `mlx-lm` reuse analysis, ADRs |
+| `scripts/` | Measurement scripts that need MLX: `benchmark.py`, `soak.py`, `plot_benchmarks.py`, `kv_accounting.py`, `fit_cost_model.py` |
+| `benchmarks/results/` | Raw benchmark outputs (CSV/JSON) |
+| `docs/` | Baseline, KV accounting and benchmark reports, `mlx-lm` reuse analysis, ADRs |
 
 ## Setup
 
 ```sh
 python3.12 -m venv .venv
-.venv/bin/pip install -e ".[dev,mlx]"   # drop ",mlx" on non-Apple machines
+.venv/bin/pip install -e ".[dev,mlx,api,bench]"   # drop ",mlx" on non-Apple machines
 ```
 
 ## Checks
@@ -82,4 +86,24 @@ python3.12 -m venv .venv
 ruff check . && ruff format --check . && mypy && pytest
 ```
 
-CI runs these against the simulated backend only.
+CI runs these against the simulated backend only, including the API tests. Real-model tests need Apple Silicon:
+
+```sh
+pytest -m mlx
+```
+
+## Running
+
+```sh
+.venv/bin/python scripts/benchmark.py --cooldown 10   # real-model benchmark (sustained GPU load)
+.venv/bin/python scripts/plot_benchmarks.py
+.venv/bin/python scripts/soak.py                      # ~3 minute leak/flatness check
+```
+
+## Limitations
+
+- KV management is accounting over contiguous caches, not PagedAttention. In mixed-length batches `mlx-lm` pads
+  every row to the longest, so real KV memory can exceed the block accounting; keep a safety margin
+  ([details](docs/kv_accounting.md)).
+- Prefill runs per sequence, then the sequence joins the shared batch.
+- Single model, single machine, synthetic prompts in benchmarks.

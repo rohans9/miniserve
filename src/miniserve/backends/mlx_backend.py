@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Self
 
 import mlx.core as mx
 from mlx_lm import load
@@ -57,6 +57,12 @@ def sample_token(logits: Any, params: SamplingParams, key: Any) -> tuple[int, An
     return _as_int(mx.random.categorical(scaled, key=subkey)), key
 
 
+def _materialize(model: Any) -> None:
+    """Evaluate lazily built arrays (e.g. RoPE frequencies) so no thread owns a pending graph."""
+    arrays = [v for _, m in model.named_modules() for v in m.values() if isinstance(v, mx.array)]
+    mx.eval(arrays, model.parameters())
+
+
 class MLXBackend(ModelBackend):
     def __init__(self, model: Any, tokenizer: Any) -> None:
         self._model = model
@@ -64,8 +70,9 @@ class MLXBackend(ModelBackend):
         self._seqs: dict[int, _SeqState] = {}
 
     @classmethod
-    def from_pretrained(cls, repo: str) -> MLXBackend:
+    def from_pretrained(cls, repo: str) -> Self:
         model, tokenizer, *_ = load(repo)
+        _materialize(model)
         return cls(model, tokenizer)
 
     @property
@@ -130,6 +137,9 @@ class MLXBackend(ModelBackend):
             assert s.last_token is not None
             out = self._model(mx.array([[s.last_token]]), cache=s.cache)
             logits = out[0, -1, :]
+        return self._emit(seq_id, s, logits)
+
+    def _emit(self, seq_id: int, s: _SeqState, logits: Any) -> DecodeOutput:
         token, s.key = sample_token(logits, s.sampling, s.key)
         s.last_token = token
         s.output.append(token)
