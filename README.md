@@ -6,8 +6,9 @@ already provides. The contribution is the scheduler, admission control, KV block
 a load generator and benchmarks, not batching itself. See
 [ADR 0001](docs/adr/0001-contribution-framing.md) and [what we reuse from `mlx-lm`](docs/mlx_lm_reuse.md).
 
-**Status:** Phase 0 (spike) is complete. Tier 1 has not started, so there are no benchmark results yet.
-Baseline measurements are in [docs/baseline_report.md](docs/baseline_report.md).
+**Status:** the GPU-free core of Tier 1 is built: request lifecycle, KV block manager, reference scheduler and a
+discrete-event simulator. MLX continuous batching, the HTTP API, the load generator and benchmarks are not built yet,
+so there are no benchmark results. Baseline measurements are in [docs/baseline_report.md](docs/baseline_report.md).
 
 ## Architecture
 
@@ -33,7 +34,10 @@ FastAPI layer ──► RequestManager (lifecycle, queue, streams)
   add/remove.
 - Requests follow an explicit state machine: `QUEUED → ADMITTED → PREFILLING → RUNNING → COMPLETED`, plus
   `REJECTED`, `CANCELLED` and `FAILED`.
-- Admission reserves the full `max_tokens` for each request by default, so no preemption is needed.
+- Admission reserves `prompt + max_tokens` tokens of KV blocks per request, so no preemption is needed.
+- Scheduling is FIFO with a bounded-bypass aging rule: a request that does not fit in memory can be overtaken by at
+  most `max_bypass` later arrivals, then it blocks the queue until it fits (`max_bypass=0` is strict FIFO). Each
+  iteration spends at most `max_batch_tokens`: one token per running sequence, then prompt chunks.
 - KV management is level 1: accounting over contiguous caches. It is **not** PagedAttention.
 
 ## Roadmap
@@ -41,7 +45,7 @@ FastAPI layer ──► RequestManager (lifecycle, queue, streams)
 | Tier | Scope | Status |
 |---|---|---|
 | 0 | Model check, baseline, `mlx-lm` reuse analysis, scaffold, state machine | Done |
-| 1 | Block manager, FIFO scheduler with memory-aware admission, simulator, MLX continuous batching, API, load generator, metrics, benchmark report | Not started |
+| 1 | Block manager, FIFO scheduler with memory-aware admission, simulator, MLX continuous batching, API, load generator, metrics, benchmark report | In progress: block manager, scheduler and simulator done |
 | 2 | Optional Rust core (PyO3), differential tests, chunked-prefill scheduling. Only if Tier 1 measurements justify it | Not started |
 | 3 | Stretch: `llama.cpp` baseline, extra scheduling policies, prefix caching | Not started |
 
@@ -60,8 +64,8 @@ Each tier starts only after the previous one is tested and benchmarked.
 
 | Path | Contents |
 |---|---|
-| `src/miniserve/` | Package: `backends/` (`ModelBackend`, simulated backend), `engine/` (request state machine), and placeholders for `api/`, `sched_ref/`, `metrics/`, `loadgen/` |
-| `tests/` | Unit tests; real-model tests are marked `mlx` and excluded by default |
+| `src/miniserve/` | Package: `backends/` (`ModelBackend`, simulated backend, cost model), `engine/` (request types, state machine, engine loop, simulator), `sched_ref/` (block manager, scheduler), and placeholders for `api/`, `metrics/`, `loadgen/` |
+| `tests/` | Unit and property tests (hypothesis); real-model tests are marked `mlx` and excluded by default |
 | `scripts/` | Measurement scripts that need MLX |
 | `docs/` | Baseline report, `mlx-lm` reuse analysis, ADRs |
 
