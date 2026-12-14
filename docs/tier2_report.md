@@ -108,7 +108,8 @@ cost anything (slightly more rejections and TTFT). Block size 16 is a reasonable
 - **Chunk/padding/mask design for a single batched prefill step.** Prefill still runs per sequence in
   chunks and decode is batched, so no combined step exists to define; the scheduler budget bounds prefill
   tokens per iteration.
-- Tier 1 benchmark and soak results are still pending (see README), which Tier 2's own gate expects.
+- Tier 1 benchmark and soak results are now recorded ([benchmark_report.md](benchmark_report.md)), so
+  Tier 2's gate is satisfied; the real-model Tier 2 runs above remain pending.
 
 ## Reproduce
 

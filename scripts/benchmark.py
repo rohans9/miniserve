@@ -10,6 +10,7 @@ import csv
 import json
 import random
 import time
+from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
@@ -149,13 +150,30 @@ def row_for(cell: Cell, repeat: int | str, outcome: RunOutcome) -> dict[str, Any
     }
 
 
+def row_key(row: Mapping[str, Any]) -> tuple[str, str, str, str]:
+    return (str(row["experiment"]), str(row["variant"]), str(row["rate"]), str(row["repeat"]))
+
+
 def write_rows(path: Path, rows: list[dict[str, Any]]) -> None:
+    """Merge rows into `path` keyed by (experiment, variant, rate, repeat).
+
+    Sessions split with --only each write their own rows; merging keeps earlier sessions
+    intact and lets a rerun replace exactly the rows it redid.
+    """
     if not rows:
         return
+    merged: dict[tuple[str, str, str, str], dict[str, Any]] = {}
+    if path.exists():
+        with path.open(newline="") as f:
+            for existing in csv.DictReader(f):
+                merged[row_key(existing)] = existing
+    for row in rows:
+        merged[row_key(row)] = row
+    ordered = sorted(merged.values(), key=row_key)
     with path.open("w", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=list(rows[0]))
         writer.writeheader()
-        writer.writerows(rows)
+        writer.writerows(ordered)
 
 
 async def main_async(args: argparse.Namespace) -> None:

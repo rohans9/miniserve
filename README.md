@@ -9,7 +9,7 @@ a load generator and benchmarks, not batching itself. See
 **Status:** Tier 1 code is complete: request lifecycle, KV block manager, reference scheduler, simulator, MLX
 single-sequence and continuous-batching backends, HTTP API (OpenAI-style `/v1/completions`, SSE streaming,
 backpressure), Prometheus metrics, load generator, and benchmark/soak scripts. Greedy batched output matches a
-single-sequence reference. Full benchmark and soak results are not recorded yet; see
+single-sequence reference. Benchmark and soak results are recorded; see
 [the benchmark report](docs/benchmark_report.md). Baseline measurements are in
 [docs/baseline_report.md](docs/baseline_report.md) and KV accounting in [docs/kv_accounting.md](docs/kv_accounting.md).
 
@@ -48,7 +48,7 @@ FastAPI layer ──► RequestManager (lifecycle, queue, streams)
 | Tier | Scope | Status |
 |---|---|---|
 | 0 | Model check, baseline, `mlx-lm` reuse analysis, scaffold, state machine | Done |
-| 1 | Block manager, FIFO scheduler with memory-aware admission, simulator, MLX continuous batching, API, load generator, metrics, benchmark report | Code done; benchmark and soak results pending |
+| 1 | Block manager, FIFO scheduler with memory-aware admission, simulator, MLX continuous batching, API, load generator, metrics, benchmark report | Done |
 | 2 | Rust scheduler and block manager (PyO3), differential and property tests, chunked-prefill and block-size ablations | Code and simulated/overhead benchmarks done, see [Tier 2 report](docs/tier2_report.md); real-model Tier 2 runs and `mlx-lm` baseline not run |
 | 3 | Stretch: `llama.cpp` baseline, extra scheduling policies, prefix caching | Not started |
 

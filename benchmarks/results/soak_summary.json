@@ -1,0 +1,52 @@
+{
+  "machine": {
+    "chip": "Apple M5",
+    "ram_bytes": 17179869184,
+    "macos": "27.2.1",
+    "python": "3.12.10",
+    "mlx": "0.32.5",
+    "mlx_lm": "0.32.2",
+    "thermal": "Note: No thermal warning level has been recorded Note: No performance warning level has been recorded Note: No CPU power status has been recorded"
+  },
+  "duration_s": 180.0,
+  "rate": 2.0,
+  "cancel_fraction": 0.1,
+  "requests": 360,
+  "counts": {
+    "completed": 322,
+    "cancelled": 38,
+    "rejected": 0,
+    "failed": 0
+  },
+  "last_quarter_growth_bytes": 8316072,
+  "peak_mlx_bytes": 961846240,
+  "summary": {
+    "requests": 360,
+    "completed": 322,
+    "rejected": 0,
+    "rejection_rate": 0.0,
+    "ttft_p50": 0.0449252621442735,
+    "ttft_p95": 0.07614106653581061,
+    "ttft_p99": 0.14647816551129436,
+    "itl_mean": 0.00809151879386619,
+    "itl_p95": 0.01040553529965112,
+    "e2e_p50": 0.39991214766472893,
+    "e2e_p95": 0.5838657363565923,
+    "e2e_p99": 0.6641317017641032,
+    "output_tokens_per_s": 80.49729466347398,
+    "requests_per_s": 1.815898058122364,
+    "goodput_per_s": 1.815898058122364,
+    "duration_s": 177.32272941188535
+  },
+  "checks": {
+    "not_aborted": true,
+    "all_requests_accounted": true,
+    "scheduler_counts_match": true,
+    "no_failures": true,
+    "blocks_released": true,
+    "kv_bytes_released": true,
+    "memory_flat": true,
+    "invariants_hold": true
+  },
+  "thermal_after": "Note: No thermal warning level has been recorded Note: No performance warning level has been recorded Note: No CPU power status has been recorded"
+}
