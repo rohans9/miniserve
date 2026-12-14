@@ -9,11 +9,13 @@ from collections.abc import Callable, Mapping
 from collections.abc import Sequence as SequenceABC
 from dataclasses import dataclass
 
+from miniserve.backends.base import DecodeOutput
 from miniserve.backends.cost_model import CostModel
 from miniserve.backends.simulated_backend import SimulatedBackend
 from miniserve.engine.loop import Engine
 from miniserve.engine.request import Request, Sequence
 from miniserve.engine.states import RequestState
+from miniserve.sched_ref.protocol import SchedulerLike
 from miniserve.sched_ref.scheduler import IterationPlan, Scheduler, SchedulerConfig
 
 
@@ -58,16 +60,19 @@ class Simulator:
         config: SchedulerConfig,
         cost_model: CostModel | None = None,
         backend: SimulatedBackend | None = None,
-        on_step: Callable[[Scheduler, SimulatedBackend], None] | None = None,
+        on_step: Callable[[SchedulerLike, SimulatedBackend], None] | None = None,
+        scheduler_factory: Callable[[SchedulerConfig], SchedulerLike] = Scheduler,
+        on_tokens: Callable[[float, SequenceABC[DecodeOutput]], None] | None = None,
     ) -> None:
         self._cost = cost_model or CostModel()
         self._backend = backend or SimulatedBackend()
-        self._scheduler = Scheduler(config)
+        self._scheduler = scheduler_factory(config)
         self._engine = Engine(self._scheduler, self._backend, self._duration)
         self._on_step = on_step
+        self._on_tokens = on_tokens
 
     @property
-    def scheduler(self) -> Scheduler:
+    def scheduler(self) -> SchedulerLike:
         return self._scheduler
 
     def _duration(self, plan: IterationPlan) -> float:
@@ -102,6 +107,8 @@ class Simulator:
                     raise RuntimeError("scheduler made no progress")
                 now = result.end_time
                 steps += 1
+                if self._on_tokens is not None:
+                    self._on_tokens(now, result.decode)
                 peak_used = max(peak_used, self._scheduler.blocks.used_blocks)
                 if self._on_step is not None:
                     self._on_step(self._scheduler, self._backend)

@@ -51,7 +51,7 @@ mypy_path = "src"
 files = ["src/miniserve", "tests", "scripts"]
 
 [[tool.mypy.overrides]]
-module = ["mlx.*", "mlx_lm.*", "matplotlib.*"]
+module = ["mlx.*", "mlx_lm.*", "matplotlib.*", "miniserve_core_py"]
 ignore_missing_imports = true
 follow_untyped_imports = true
 disallow_untyped_calls = false

@@ -7,3 +7,6 @@ __pycache__/
 
 # Internal planning documents
 MiniServe*Plan.md
+.hypothesis/
+rust/target/
+*.so

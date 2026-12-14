@@ -8,7 +8,8 @@ from miniserve.backends import SimulatedBackend
 from miniserve.backends.cost_model import CostModel
 from miniserve.engine import Request, RequestState
 from miniserve.engine.simulator import Simulator
-from miniserve.sched_ref import Scheduler, SchedulerConfig
+from miniserve.sched_ref import SchedulerConfig
+from miniserve.sched_ref.protocol import SchedulerLike
 from tests.unit.helpers import make_request
 
 S = RequestState
@@ -27,7 +28,7 @@ def config(**overrides: Any) -> SchedulerConfig:
     return SchedulerConfig(**{**values, **overrides})
 
 
-def check_invariants(scheduler: Scheduler, backend: SimulatedBackend) -> None:
+def check_invariants(scheduler: SchedulerLike, backend: SimulatedBackend) -> None:
     scheduler.blocks.check_invariants()
     stats = scheduler.stats()
     assert stats.active <= scheduler.config.max_active_seqs

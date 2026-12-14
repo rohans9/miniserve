@@ -7,7 +7,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from miniserve.backends.base import DecodeOutput, ModelBackend, PrefillOutput
-from miniserve.sched_ref.scheduler import IterationPlan, Scheduler
+from miniserve.sched_ref.protocol import SchedulerLike
+from miniserve.sched_ref.scheduler import IterationPlan
 
 
 @dataclass(frozen=True)
@@ -22,7 +23,7 @@ class Engine:
 
     def __init__(
         self,
-        scheduler: Scheduler,
+        scheduler: SchedulerLike,
         backend: ModelBackend,
         step_duration: Callable[[IterationPlan], float],
     ) -> None:
@@ -33,7 +34,7 @@ class Engine:
         self.iterations = 0
 
     @property
-    def scheduler(self) -> Scheduler:
+    def scheduler(self) -> SchedulerLike:
         return self._scheduler
 
     def release_finished(self) -> None:

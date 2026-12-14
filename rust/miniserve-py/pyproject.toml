@@ -1,0 +1,12 @@
+[build-system]
+requires = ["maturin>=1.7,<2"]
+build-backend = "maturin"
+
+[project]
+name = "miniserve-core-py"
+version = "0.0.0"
+description = "Rust scheduler core for MiniServe (PyO3)"
+requires-python = ">=3.12"
+
+[tool.maturin]
+module-name = "miniserve_core_py"

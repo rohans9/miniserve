@@ -22,6 +22,7 @@ from miniserve.engine.loop import Engine
 from miniserve.engine.request import Request
 from miniserve.engine.states import RequestState
 from miniserve.metrics.prometheus import MetricsRegistry
+from miniserve.sched_ref.protocol import SchedulerLike
 from miniserve.sched_ref.scheduler import IterationPlan, Scheduler, SchedulerConfig
 
 log = logging.getLogger(__name__)
@@ -63,11 +64,12 @@ class EngineService:
         *,
         step_pause_s: float = 0.0,
         registry: MetricsRegistry | None = None,
+        scheduler_factory: Callable[[SchedulerConfig], SchedulerLike] = Scheduler,
     ) -> None:
         self._backend = backend
         self._config = config
         self._step_pause_s = step_pause_s
-        self._scheduler = Scheduler(config)
+        self._scheduler = scheduler_factory(config)
         self._engine = Engine(self._scheduler, backend, self._step_duration)
         self._commands: queue.SimpleQueue[Callable[[float], None]] = queue.SimpleQueue()
         self._wake = threading.Event()

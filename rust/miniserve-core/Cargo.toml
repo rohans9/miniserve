@@ -1,0 +1,11 @@
+[package]
+name = "miniserve-core"
+description = "Scheduler and KV block manager, a port of the Python reference in miniserve.sched_ref"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+
+[dev-dependencies]
+proptest = "1.12"

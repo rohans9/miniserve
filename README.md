@@ -49,7 +49,7 @@ FastAPI layer ──► RequestManager (lifecycle, queue, streams)
 |---|---|---|
 | 0 | Model check, baseline, `mlx-lm` reuse analysis, scaffold, state machine | Done |
 | 1 | Block manager, FIFO scheduler with memory-aware admission, simulator, MLX continuous batching, API, load generator, metrics, benchmark report | Code done; benchmark and soak results pending |
-| 2 | Optional Rust core (PyO3), differential tests, chunked-prefill scheduling. Only if Tier 1 measurements justify it | Not started |
+| 2 | Rust scheduler and block manager (PyO3), differential and property tests, chunked-prefill and block-size ablations | Code and simulated/overhead benchmarks done, see [Tier 2 report](docs/tier2_report.md); real-model Tier 2 runs and `mlx-lm` baseline not run |
 | 3 | Stretch: `llama.cpp` baseline, extra scheduling policies, prefix caching | Not started |
 
 Each tier starts only after the previous one is tested and benchmarked.
@@ -67,9 +67,10 @@ Each tier starts only after the previous one is tested and benchmarked.
 
 | Path | Contents |
 |---|---|
-| `src/miniserve/` | Package: `backends/` (`ModelBackend`, simulated, MLX and batched MLX backends, KV accounting, cost model), `engine/` (request state machine, engine loop, threaded service, simulator), `sched_ref/` (block manager, scheduler), `api/` (FastAPI app), `metrics/`, `loadgen/` |
+| `src/miniserve/` | Package: `backends/` (`ModelBackend`, simulated, MLX and batched MLX backends, KV accounting, cost model), `engine/` (request state machine, engine loop, threaded service, simulator), `sched_ref/` (block manager, scheduler, `SchedulerLike` protocol, Rust-backed `RustScheduler`), `api/` (FastAPI app), `metrics/`, `loadgen/` |
+| `rust/` | Cargo workspace: `miniserve-core` (scheduler, block manager) and `miniserve-py` (PyO3/maturin bindings, module `miniserve_core_py`) |
 | `tests/` | Unit and property tests (hypothesis); real-model tests are marked `mlx` and excluded by default |
-| `scripts/` | Measurement scripts that need MLX: `benchmark.py`, `soak.py`, `plot_benchmarks.py`, `kv_accounting.py`, `fit_cost_model.py` |
+| `scripts/` | Measurement scripts that need MLX: `benchmark.py`, `soak.py`, `plot_benchmarks.py`, `kv_accounting.py`, `fit_cost_model.py`. Model-free: `scheduler_overhead.py`, `sim_ablations.py` |
 | `benchmarks/results/` | Raw benchmark outputs (CSV/JSON) |
 | `docs/` | Baseline, KV accounting and benchmark reports, `mlx-lm` reuse analysis, ADRs |
 
@@ -84,7 +85,12 @@ python3.12 -m venv .venv
 
 ```sh
 ruff check . && ruff format --check . && mypy && pytest
+(cd rust && cargo fmt --all --check && cargo clippy --all-targets -- -D warnings && cargo test)
 ```
+
+The Rust scheduler is optional. Build it with `.venv/bin/pip install ./rust/miniserve-py` (needs a Rust toolchain);
+without it the differential tests in `tests/unit/test_rust_scheduler.py` are skipped. Select it with
+`scheduler_factory=RustScheduler` on `EngineService` or `Simulator`.
 
 CI runs these against the simulated backend only, including the API tests. Real-model tests need Apple Silicon:
 
