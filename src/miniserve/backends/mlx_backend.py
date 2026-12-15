@@ -21,7 +21,9 @@ from miniserve.backends.base import (
     PrefillOutput,
     SamplingParams,
     StopConfig,
+    empty_prefix_cache_stats,
 )
+from miniserve.backends.prefix_cache import PrefixCache
 
 
 @dataclass
@@ -35,6 +37,8 @@ class _SeqState:
     pending_logits: Any = None  # logits for the next token, set when prefill finishes
     last_token: int | None = None
     output: list[int] = field(default_factory=list)
+    cache_hit_tokens: int = 0  # prefix tokens adopted from the prefix cache at admission
+    cache_inserted: bool = False  # prompt KV already stored in the prefix cache
 
 
 def _as_int(x: Any) -> int:
@@ -64,16 +68,21 @@ def _materialize(model: Any) -> None:
 
 
 class MLXBackend(ModelBackend):
-    def __init__(self, model: Any, tokenizer: Any) -> None:
+    def __init__(self, model: Any, tokenizer: Any, prefix_cache_entries: int = 8) -> None:
         self._model = model
         self._tokenizer = tokenizer
         self._seqs: dict[int, _SeqState] = {}
+        self._prefix = (
+            PrefixCache(f"miniserve:{id(model)}", prefix_cache_entries)
+            if prefix_cache_entries > 0
+            else None
+        )
 
     @classmethod
-    def from_pretrained(cls, repo: str) -> Self:
+    def from_pretrained(cls, repo: str, *, prefix_cache_entries: int = 8) -> Self:
         model, tokenizer, *_ = load(repo)
         _materialize(model)
-        return cls(model, tokenizer)
+        return cls(model, tokenizer, prefix_cache_entries=prefix_cache_entries)
 
     @property
     def eos_token_ids(self) -> frozenset[int]:
@@ -97,13 +106,22 @@ class MLXBackend(ModelBackend):
         if not prompt_tokens:
             raise ValueError("prompt must not be empty")
         seed = sampling.seed if sampling.seed is not None else seq_id
-        self._seqs[seq_id] = _SeqState(
+        state = _SeqState(
             prompt=list(prompt_tokens),
             sampling=sampling,
             stop=stop,
             cache=make_prompt_cache(self._model),
             key=mx.random.key(seed),
         )
+        if self._prefix is not None:
+            cached, hit = self._prefix.lookup(state.prompt)
+            if cached is not None:
+                # The hit carries positions in each layer's offset, so prefill simply
+                # continues from the matched prefix and produces identical KV.
+                state.cache = cached
+                state.prefilled = hit
+                state.cache_hit_tokens = hit
+        self._seqs[seq_id] = state
 
     def prefill(self, seq_id: int, max_tokens: int) -> PrefillOutput:
         s = self._seqs[seq_id]
@@ -115,7 +133,16 @@ class MLXBackend(ModelBackend):
             s.prefilled += n
             if s.prefilled == len(s.prompt):
                 s.pending_logits = logits[0]
+        if s.prefilled == len(s.prompt):
+            self._maybe_cache_prompt(s)
         return PrefillOutput(seq_id, n, s.prefilled == len(s.prompt))
+
+    def _maybe_cache_prompt(self, s: _SeqState) -> None:
+        """Store the fully prefilled prompt's KV for reuse by later sequences."""
+        if self._prefix is None or s.cache_inserted or not s.cache:
+            return
+        self._prefix.insert(s.prompt, s.cache)
+        s.cache_inserted = True
 
     def decode(self, seq_ids: Sequence[int]) -> list[DecodeOutput]:
         return [self._decode_one(seq_id) for seq_id in seq_ids]
@@ -126,6 +153,9 @@ class MLXBackend(ModelBackend):
 
     def cache_bytes(self) -> int:
         return sum(int(c.nbytes) for s in self._seqs.values() for c in s.cache)
+
+    def prefix_cache_stats(self) -> dict[str, int]:
+        return self._prefix.stats() if self._prefix is not None else empty_prefix_cache_stats()
 
     def _decode_one(self, seq_id: int) -> DecodeOutput:
         s = self._seqs[seq_id]

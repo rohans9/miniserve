@@ -26,10 +26,18 @@ def main() -> None:
     parser.add_argument("--max-batch-tokens", type=int, default=512)
     parser.add_argument("--max-queue", type=int, default=8)
     parser.add_argument("--max-bypass", type=int, default=8)
+    parser.add_argument(
+        "--prefix-cache-entries",
+        type=int,
+        default=8,
+        help="prompt-prefix KV entries kept for reuse (0 disables prefix caching)",
+    )
     parser.add_argument("--rust", action="store_true", help="use the Rust scheduler core")
     args = parser.parse_args()
 
-    backend = BatchedMLXBackend.from_pretrained(args.model)
+    backend = BatchedMLXBackend.from_pretrained(
+        args.model, prefix_cache_entries=args.prefix_cache_entries
+    )
     config = SchedulerConfig(
         total_blocks=args.total_blocks,
         block_size=args.block_size,

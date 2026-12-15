@@ -91,12 +91,16 @@ def test_stop_string(backend: MLXBackend) -> None:
     assert len(stopped) <= 2
 
 
-def test_cache_bytes_match_model_config(backend: MLXBackend) -> None:
-    ids = backend.tokenize("The capital of France is")
-    backend.add_sequence(1, ids, SamplingParams(), StopConfig(max_tokens=4))
-    backend.prefill(1, 1000)
+def test_cache_bytes_match_model_config() -> None:
+    # A dedicated backend with the prefix cache off: a prefix hit legitimately holds
+    # an exactly-sized (unrounded) copy, which would change the bytes asserted here.
+    mx.set_memory_limit(6 * 1024**3)
+    b = MLXBackend.from_pretrained(MODEL, prefix_cache_entries=0)
+    ids = b.tokenize("The capital of France is")
+    b.add_sequence(1, ids, SamplingParams(), StopConfig(max_tokens=4))
+    b.prefill(1, 1000)
     # mlx-lm grows the cache in 256-token steps, so allocated bytes are rounded up.
     allocated_tokens = -(-len(ids) // CACHE_STEP) * CACHE_STEP
-    assert backend.cache_bytes() == allocated_tokens * KV_BYTES_PER_TOKEN
-    backend.remove_sequence(1)
-    assert backend.cache_bytes() == 0
+    assert b.cache_bytes() == allocated_tokens * KV_BYTES_PER_TOKEN
+    b.remove_sequence(1)
+    assert b.cache_bytes() == 0

@@ -40,6 +40,11 @@ class DecodeOutput:
     finish_reason: str | None = None  # "stop" | "length"
 
 
+def empty_prefix_cache_stats() -> dict[str, int]:
+    """The cumulative prefix-reuse counters every backend reports."""
+    return {"hits": 0, "tokens_reused": 0, "inserts": 0}
+
+
 class ModelBackend(ABC):
     @property
     def eos_token_ids(self) -> frozenset[int]:
@@ -77,3 +82,7 @@ class ModelBackend(ABC):
     @abstractmethod
     def cache_bytes(self) -> int:
         """Bytes currently held by KV caches."""
+
+    def prefix_cache_stats(self) -> dict[str, int]:
+        """Cumulative prefix-reuse counters (zeros when the backend has no prefix cache)."""
+        return empty_prefix_cache_stats()

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import time
+from collections.abc import Callable
 
 import httpx
 
@@ -14,14 +15,23 @@ from miniserve.metrics.records import CANCELLED, COMPLETED, FAILED, REJECTED, Re
 
 
 class EngineSender:
-    """Calls an `EngineService` directly. Requests run to `max_tokens` (no EOS stop)."""
+    """Calls an `EngineService` directly. Requests run to `max_tokens` (no EOS stop).
 
-    def __init__(self, service: EngineService) -> None:
+    `prompt_fn` maps a trace entry to prompt token ids; the default builds the
+    deterministic synthetic prompt for the entry's seed.
+    """
+
+    def __init__(
+        self,
+        service: EngineService,
+        prompt_fn: Callable[[TraceEntry], list[int]] = prompt_tokens_for,
+    ) -> None:
         self._service = service
+        self._prompt_fn = prompt_fn
 
     async def __call__(self, entry: TraceEntry, t0: float) -> RequestResult:
         sub = await self._service.submit(
-            prompt_tokens_for(entry),
+            self._prompt_fn(entry),
             StopConfig(max_tokens=entry.max_tokens),
             SamplingParams(seed=entry.seed),
         )

@@ -22,8 +22,8 @@ from miniserve.backends.mlx_backend import MLXBackend
 
 
 class BatchedMLXBackend(MLXBackend):
-    def __init__(self, model: Any, tokenizer: Any) -> None:
-        super().__init__(model, tokenizer)
+    def __init__(self, model: Any, tokenizer: Any, prefix_cache_entries: int = 8) -> None:
+        super().__init__(model, tokenizer, prefix_cache_entries=prefix_cache_entries)
         self._batch: list[Any] | None = None  # one BatchKVCache per layer
         self._rows: list[int] = []  # sequence id of each batch row
 

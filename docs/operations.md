@@ -47,6 +47,18 @@ Phase 4 of the recorded file additionally shows populated `miniserve_ttft_second
 `miniserve_e2e_seconds` histograms and the `miniserve_output_tokens_total` counter after
 three completed requests — i.e. the scrape a monitoring system would alert on.
 
+## Prefix-cache counters
+
+When prefix caching is enabled (default; `serve.py --prefix-cache-entries 0` disables),
+`/metrics` also carries:
+
+| Metric | Meaning |
+|---|---|
+| `miniserve_prefix_cache_hits_total` | Requests whose prompt matched a cached prefix |
+| `miniserve_prefix_cache_tokens_reused_total` | Prompt tokens adopted from the cache instead of prefilled |
+
+Design and guarantees: [ADR 0003](adr/0003-prefix-caching.md).
+
 ## Run it yourself
 
 ```sh

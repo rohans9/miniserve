@@ -100,6 +100,14 @@ class EngineService:
         self._g_tokens = r.gauge("miniserve_kv_tokens_in_use", "Cached tokens in active sequences")
         self._g_total = r.gauge("miniserve_kv_blocks_total", "KV blocks in the pool")
         self._g_cache = r.gauge("miniserve_kv_cache_bytes", "Bytes held by backend KV caches")
+        self._m_prefix_hits = r.counter(
+            "miniserve_prefix_cache_hits_total", "Requests that reused a cached prompt prefix"
+        )
+        self._m_prefix_tokens = r.counter(
+            "miniserve_prefix_cache_tokens_reused_total",
+            "Prompt tokens adopted from the prefix cache",
+        )
+        self._prefix_last: dict[str, int] = {}
         self._g_total.set(config.total_blocks)
 
     @property
@@ -271,6 +279,15 @@ class EngineService:
         self._g_used.set(st.used_blocks)
         self._g_tokens.set(st.tokens_in_use)
         self._g_cache.set(self._backend.cache_bytes())
+        prefix_stats = self._backend.prefix_cache_stats()
+        for key, metric in (
+            ("hits", self._m_prefix_hits),
+            ("tokens_reused", self._m_prefix_tokens),
+        ):
+            delta = prefix_stats[key] - self._prefix_last.get(key, 0)
+            if delta > 0:
+                metric.inc(delta)
+        self._prefix_last = prefix_stats
         self._snapshot = {
             "queued": st.queued,
             "active": st.active,

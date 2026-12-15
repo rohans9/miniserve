@@ -204,6 +204,68 @@ def plot_stock_comparison() -> None:
     plt.close(fig)
 
 
+def plot_http_benchmark(filename: str, title: str, servers: tuple[str, ...]) -> None:
+    path = RESULTS / filename.replace(".png", ".csv")
+    if not path.exists():
+        return
+    rows = read_rows(path)
+    scenarios = sorted({r["scenario"] for r in rows})
+    metrics = [
+        ("output_tokens_per_s", "Output tok/s"),
+        ("ttft_p95", "p95 TTFT (s)"),
+        ("goodput_per_s", "Goodput (req/s, TTFT < 2 s SLO)"),
+    ]
+    fig, axes = plt.subplots(1, 3, figsize=(15, 4))
+    width = 0.8 / len(servers)
+    x = list(range(len(scenarios)))
+    for ax, (metric, label) in zip(axes, metrics, strict=True):
+        for i, server in enumerate(servers):
+            vals = []
+            for sc in scenarios:
+                group = [r for r in rows if r["scenario"] == sc and r["server"] == server]
+                vals.append(fmean([float(r[metric]) for r in group]) if group else 0.0)
+            positions = [xi + i * width - 0.4 + width / 2 for xi in x]
+            ax.bar(positions, vals, width * 0.9, label=server)
+        ax.set_xticks(x, scenarios, rotation=15, ha="right")
+        ax.set_ylabel(label)
+        ax.grid(axis="y", alpha=0.3)
+    axes[0].legend()
+    fig.suptitle(title)
+    fig.tight_layout()
+    fig.savefig(IMAGES / filename, dpi=150)
+    plt.close(fig)
+
+
+def plot_prefix_cache() -> None:
+    path = RESULTS / "prefix_cache.csv"
+    if not path.exists():
+        return
+    rows = read_rows(path)
+    variants = ("prefix_cache_off", "control_distinct_on", "prefix_cache_on")
+    labels = ("cache off", "control (distinct prompts)", "cache on (shared prefix)")
+    metrics = [
+        ("ttft_p50", "p50 TTFT (s)"),
+        ("ttft_p95", "p95 TTFT (s)"),
+        ("output_tokens_per_s", "Output tok/s"),
+        ("prefix_hit_fraction", "Prefix tokens reused / prompt tokens"),
+    ]
+    fig, axes = plt.subplots(1, 4, figsize=(16, 3.8))
+    for ax, (metric, label) in zip(axes, metrics, strict=True):
+        vals = []
+        for v in variants:
+            group = [r for r in rows if r["variant"] == v]
+            vals.append(fmean([float(r[metric]) for r in group]) if group else 0.0)
+        ax.bar(labels, vals, capsize=4)
+        ax.set_ylabel(label)
+        ax.grid(axis="y", alpha=0.3)
+    for ax in axes[:3]:
+        ax.tick_params(axis="x", rotation=15)
+    fig.suptitle("Prefix caching: shared ~512-token system prompt at 4 requests/s")
+    fig.tight_layout()
+    fig.savefig(IMAGES / "prefix_cache.png", dpi=150)
+    plt.close(fig)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--results", type=Path, default=RESULTS)
@@ -228,6 +290,13 @@ def main() -> None:
         )
     plot_chunked_prefill()
     plot_stock_comparison()
+    plot_http_benchmark(
+        "llamacpp_vs_miniserve.png",
+        "llama.cpp (Q4_K_M GGUF, Metal) vs MiniServe (MLX 4-bit) over HTTP — "
+        "different quantizations: cross-framework reference, not apples-to-apples",
+        ("llama_cpp", "miniserve"),
+    )
+    plot_prefix_cache()
     print(f"plots written to {IMAGES}")
 
 

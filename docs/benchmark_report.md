@@ -1,6 +1,6 @@
 # Benchmark report
 
-> **Status: results recorded (2026-12-14).** Full protocol: discarded warm-up, 3 randomized repeats per
+> **Status: results recorded (2026-12-15).** Full protocol: discarded warm-up, 3 randomized repeats per
 > cell, cooldown between runs, leak check after every run, memory watchdog armed. 54 measured runs and
 > their simulated counterparts are in `benchmarks/results/` (`runs.csv`, `sim_runs.csv`). No run leaked
 > blocks or KV bytes; no thermal warnings.
@@ -43,34 +43,34 @@ splitting across sessions is safe and a rerun replaces exactly its own rows.
 
 ## Results
 
-All numbers are means of 3 protocol repeats, ± the repeat standard deviation. Recorded 2026-12-14 on the
+All numbers are means of 3 protocol repeats, ± the repeat standard deviation. Recorded 2026-12-15 on the
 project machine (Apple M5, 16 GiB, pinned `mlx` 0.32.5 / `mlx-lm` 0.32.2). Plots are in `docs/images/`.
 
 ### Rate sweep (`rate_sweep.png`)
 
 | Variant | Rate (req/s) | Output tok/s | Goodput (req/s) | TTFT p50/p95/p99 (s) | ITL p95 (ms) | E2E p95 (s) | Sim tok/s (err) |
 |---|---:|---:|---:|---|---:|---:|---:|
-| continuous | 1 | 47.3±0.0 | 1.21 | 0.047 / 0.058 / 0.062 | 8.5 | 0.45 | 47 (+0%) |
-| continuous | 2 | 92.3±0.1 | 2.37 | 0.046 / 0.058 / 0.064 | 10.3 | 0.47 | 92 (−0%) |
-| continuous | 4 | 175.2±0.1 | 4.49 | 0.048 / 0.125 / 0.230 | 15.5 | 0.58 | 173 (−1%) |
-| continuous | 8 | 292.7±6.7 | 7.51 | 0.143 / 0.456 / 0.460 | 26.7 | 0.94 | 215 (−26%) |
-| sequential | 1 | 47.4±0.0 | 1.21 | 0.050 / 0.339 / 0.342 | 7.8 | 0.53 | 47 (+0%) |
-| sequential | 2 | 92.0±0.0 | 2.36 | 0.073 / 0.484 / 0.538 | 7.8 | 0.67 | 92 (−0%) |
-| sequential | 4 | 133.1±1.3 | 3.41 | 1.010 / 1.311 / 1.337 | 7.5 | 1.71 | 124 (−7%) |
-| sequential | 8 | 137.3±1.1 | 2.42 | 1.563 / 2.538 / 2.636 | 7.1 | 2.84 | 127 (−7%) |
-| static | 1 | 47.3±0.1 | 1.21 | 0.050 / 0.218 / 0.262 | 8.2 | 0.48 | 47 (+0%) |
-| static | 2 | 91.9±0.0 | 2.36 | 0.051 / 0.292 / 0.341 | 8.4 | 0.58 | 92 (−0%) |
-| static | 4 | 171.7±0.2 | 4.40 | 0.147 / 0.435 / 0.542 | 9.6 | 0.82 | 164 (−5%) |
-| static | 8 | 247.5±3.9 | 6.35 | 0.462 / 0.852 / 0.873 | 10.9 | 1.22 | 191 (−23%) |
+| continuous | 1 | 47.4±0.0 | 1.21 | 0.045 / 0.057 / 0.060 | 8.4 | 0.44 | 47 (+0%) |
+| continuous | 2 | 92.3±0.1 | 2.37 | 0.046 / 0.059 / 0.061 | 9.9 | 0.47 | 92 (−0%) |
+| continuous | 4 | 175.3±0.3 | 4.49 | 0.049 / 0.126 / 0.231 | 14.8 | 0.58 | 173 (−1%) |
+| continuous | 8 | 290.1±3.9 | 7.44 | 0.156 / 0.463 / 0.474 | 27.1 | 0.96 | 215 (−26%) |
+| sequential | 1 | 47.4±0.0 | 1.21 | 0.047 / 0.333 / 0.337 | 7.8 | 0.52 | 47 (+0%) |
+| sequential | 2 | 92.0±0.1 | 2.36 | 0.071 / 0.477 / 0.531 | 7.6 | 0.66 | 92 (−0%) |
+| sequential | 4 | 134.2±0.5 | 3.44 | 0.988 / 1.285 / 1.316 | 7.3 | 1.68 | 124 (−7%) |
+| sequential | 8 | 138.5±0.9 | 2.44 | 1.549 / 2.504 / 2.600 | 7.0 | 2.80 | 127 (−8%) |
+| static | 1 | 47.4±0.0 | 1.21 | 0.047 / 0.217 / 0.265 | 7.5 | 0.47 | 47 (+0%) |
+| static | 2 | 92.0±0.2 | 2.36 | 0.050 / 0.271 / 0.320 | 8.3 | 0.57 | 92 (−0%) |
+| static | 4 | 170.8±0.6 | 4.38 | 0.161 / 0.448 / 0.552 | 9.6 | 0.83 | 164 (−4%) |
+| static | 8 | 245.0±2.8 | 6.28 | 0.454 / 0.858 / 0.871 | 11.1 | 1.24 | 191 (−22%) |
 
 - Below saturation (rates 1–2) all variants are demand-limited and identical — the expected null result,
   and a check that the harness does not manufacture differences.
-- At 8 req/s continuous reaches 292.7 tok/s: **2.1× sequential** (137.3) and +18% over static (247.5).
-  Goodput under the 2 s TTFT SLO is 7.51 vs sequential 2.42 req/s. Sequential violates the SLO at rate 8
-  (TTFT p95 2.54 s); continuous holds it (0.46 s). E2E p95: 0.94 s vs 2.84 s.
-- ITL: sequential is best (7.1–7.8 ms, batch of one); continuous pays for throughput with 26.7 ms p95 at
+- At 8 req/s continuous reaches 290.1 tok/s: **2.1× sequential** (138.5) and +18% over static (245.0).
+  Goodput under the 2 s TTFT SLO is 7.44 vs sequential 2.44 req/s. Sequential violates the SLO at rate 8
+  (TTFT p95 2.50 s); continuous holds it (0.46 s). E2E p95: 0.96 s vs 2.80 s.
+- ITL: sequential is best (7.0–7.8 ms, batch of one); continuous pays for throughput with 27.1 ms p95 at
   rate 8 — well under perception thresholds.
-- Sequential saturates at ~137 tok/s, its batch-of-one decode ceiling. The 86.8 tok/s single-request
+- Sequential saturates at ~138 tok/s, its batch-of-one decode ceiling. The 86.8 tok/s single-request
   baseline used chat-formatted prompts and is not directly comparable.
 - Scheduler overhead stays at 4–6 µs per iteration in every cell.
 
@@ -78,12 +78,12 @@ project machine (Apple M5, 16 GiB, pinned `mlx` 0.32.5 / `mlx-lm` 0.32.2). Plots
 
 | Variant | Output tok/s | Goodput (req/s) | TTFT p50/p95/p99 (s) | ITL p95 (ms) | E2E p95 (s) | Sim tok/s (err) |
 |---|---:|---:|---|---:|---:|---:|
-| continuous | 137.0±0.0 | 3.57 | 0.037 / 0.188 / 0.192 | 16.9 | 0.90 | 134 (−2%) |
-| static | 131.6±0.8 | 3.43 | 0.178 / 0.680 / 0.757 | 10.5 | 0.97 | 125 (−5%) |
-| sequential | 117.7±0.2 | 3.07 | 0.493 / 0.883 / 0.904 | 8.1 | 1.07 | 113 (−4%) |
+| continuous | 137.2±0.2 | 3.58 | 0.037 / 0.176 / 0.179 | 17.0 | 0.87 | 134 (−2%) |
+| static | 133.4±0.1 | 3.48 | 0.147 / 0.670 / 0.748 | 10.1 | 0.94 | 125 (−6%) |
+| sequential | 119.3±0.5 | 3.11 | 0.458 / 0.859 / 0.877 | 7.1 | 1.03 | 113 (−5%) |
 
-- Mixed lengths are where batching helps TTFT most: continuous TTFT p95 is 4.7× better than sequential
-  (0.19 s vs 0.88 s), because 512-token prompts no longer serialize behind everything queued before them.
+- Mixed lengths are where batching helps TTFT most: continuous TTFT p95 is 4.9× better than sequential
+  (0.18 s vs 0.86 s), because 512-token prompts no longer serialize behind everything queued before them.
 - The +56% mixed-batch padding overhead from [KV accounting](kv_accounting.md) did not bind: four active
   sequences of this mix stay far below the 2 GiB budget.
 
@@ -95,11 +95,11 @@ tok, 36 blocks) mix at 6 req/s makes the 48-block (24 MiB) budget bind:
 
 | Variant | Output tok/s | Rejected | TTFT p95 (s) | E2E p95 (s) | Peak KV (actual) | Budget |
 |---|---:|---:|---:|---:|---:|---:|
-| `memory_aware` (bypass ≤ 8) | 191.4 | 0.0% | 1.58 | 2.14 | 72.0 MiB | 24 MiB |
-| `strict_fifo` (bypass = 0) | 180.3 | 0.0% | 1.84 | 2.24 | 72.0 MiB | 24 MiB |
-| `no_admission_control` | 240.7 | 0.0% | 0.40 | 1.26 | 192.0 MiB | 24 MiB |
+| `memory_aware` (bypass ≤ 8) | 208.0 | 0.0% | 1.27 | 1.59 | 72.0 MiB | 24 MiB |
+| `strict_fifo` (bypass = 0) | 199.5 | 0.0% | 1.38 | 1.73 | 72.0 MiB | 24 MiB |
+| `no_admission_control` | 243.4 | 0.0% | 0.33 | 1.16 | 192.0 MiB | 24 MiB |
 
-- `memory_aware` outperforms `strict_fifo` on both throughput (+6.2%) and TTFT p95 (−14%) under the
+- `memory_aware` outperforms `strict_fifo` on both throughput (+4.3%) and TTFT p95 (−8%) under the
   same logical block budget.
 - `no_admission_control` achieves higher throughput only by blowing **8× past the 24 MiB logical KV
   budget** (192 MiB actual, amplified by mixed-batch left-padding).
@@ -111,17 +111,40 @@ tok, 36 blocks) mix at 6 req/s makes the 48-block (24 MiB) budget bind:
 
 | `max_batch_tokens` | Measured ITL p99 (ms) | Measured ITL max (ms) | Measured TTFT p95 (s) | Output tok/s | Sim ITL p99 (ms) |
 |---:|---:|---:|---:|---:|---:|
-| 64 | 33.2 | 109.1 | 1.66 | 220.8 | 26.9 |
-| **128** | **43.6** | **46.1** | **1.40** | **232.3** | **42.0** |
-| 256 | 76.0 | 79.4 | 1.30 | 238.4 | 72.2 |
-| 512 | 49.1 | 203.9 | 1.23 | 243.8 | 132.6 |
-| 2048 (no chunking) | 32.9 | 273.8 | 1.27 | 240.1 | 26.2 |
+| 64 | 30.5 | 41.9 | 1.26 | 244.0 | 26.9 |
+| **128** | **39.8** | **43.8** | **1.05** | **255.4** | **42.0** |
+| 256 | 68.2 | 69.8 | 0.98 | 259.4 | 72.2 |
+| 512 | 41.9 | 130.9 | 0.98 | 259.6 | 132.6 |
+| 2048 (no chunking) | 28.6 | 252.1 | 0.91 | 263.7 | 26.2 |
 
 - At `max_batch_tokens=128`, real hardware matches the simulator's 42.0 ms prediction closely:
-  **43.6 ms ITL p99** and **46.1 ms ITL max vs 273.8 ms unchunked (~6× lower worst-case decode
-  stall)** for only −3.2% throughput.
+  **39.8 ms ITL p99** and **43.8 ms ITL max vs 252.1 ms unchunked (~6× lower worst-case decode
+  stall)** for only −3.1% throughput.
 - At `budget=2048`, `itl_p99` misses the 2–3 stall events from the 3 long prompts in the 24-request
-  trace; `itl_max` captures the full 273.8 ms stall.
+  trace; `itl_max` captures the full 252.1 ms stall.
+
+### Prefix caching (shared-prefix workload, `prefix_cache.png`)
+
+24 requests at 4 req/s, every prompt = an identical 512-token shared prefix + a unique 56–128-token
+suffix, outputs 32–64 tok, mean of 2 repeats (`benchmarks/results/prefix_cache.csv`). The control runs
+the same trace with all-distinct prompts and the cache on (overhead check); the `off` variant runs the
+shared-prefix prompts with the cache disabled (`entries=0`):
+
+| Variant | Output tok/s | Goodput (req/s) | TTFT p50/p95 (s) | Hits | Tokens reused | Hit fraction |
+|---|---:|---:|---|---:|---:|---:|
+| control (distinct prompts, cache on) | 161.2±0.7 | 3.50 | 0.515 / 1.292 | 0 | 0 | 0% |
+| prefix cache off | 162.9±0.0 | 3.54 | 0.482 / 1.223 | 0 | 0 | 0% |
+| **prefix cache on** | **177.2±0.1** | **3.85** | **0.055 / 0.150** | 23–24 / 24 | 11776–12288 | 81–85% |
+
+- Identical prompts, cache on vs off: **TTFT p50 8.8× lower** (0.055 vs 0.482 s), p95 8.2× lower
+  (0.150 vs 1.223 s), **+9% throughput** (177.2 vs 162.9 tok/s) and +9% goodput.
+- Repeat 2 reuses the full prefix in every request (12288 = 24 × 512 tokens); repeat 1 misses only
+  the cold first request (11776 = 23 × 512). ~83% of prompt tokens are served from cache (the
+  512-token prefix over 576–640-token prompts).
+- Overhead check: the control (cache on, nothing shared) matches cache-off within 1% — the cache
+  costs nothing when it does not hit. Peak KV with cached entries is ~103 MiB vs 101 MiB — about
+  3 MiB for 8 entries.
+- Design: [ADR 0003](adr/0003-prefix-caching.md).
 
 ### Head-to-head vs stock `mlx_lm.server` (`stock_vs_miniserve.png`)
 
@@ -131,25 +154,27 @@ keeps batching active) on identical English prose prompts (`benchmarks/results/s
 
 | Scenario | Server | tok/s | Rejected | TTFT p95 (s) | Goodput (req/s) | Prometheus `/metrics` |
 |---|---|---:|---:|---:|---:|---|
-| `normal_rate8` (8 req/s) | stock `mlx_lm.server` | 163.2 | 0.0% | 0.52 | 3.65 | no (404) |
-| `normal_rate8` (8 req/s) | **MiniServe** | **169.8** | 0.0% | **0.17** | **3.80** | **yes (200)** |
-| `mix_rate3` (3 req/s) | stock `mlx_lm.server` | 132.2 | 0.0% | 0.59 | 3.45 | no (404) |
-| `mix_rate3` (3 req/s) | **MiniServe** | **136.9** | 0.0% | **0.23** | **3.57** | **yes (200)** |
-| `long_prompt_interference` (4 req/s) | stock `mlx_lm.server` | 131.5 | 0.0% | 0.53 | 2.71 | no (404) |
-| `long_prompt_interference` (4 req/s) | **MiniServe** | **140.0** | 0.0% | **0.51** | **2.88** | **yes (200)** |
-| `overload_burst` (16 req/s) | stock `mlx_lm.server` | 277.5 | 0.0% | 2.54 | 4.12 | no (404) |
-| `overload_burst` (16 req/s) | **MiniServe** | **299.6** | 41.7% (429) | **0.69** | **5.80** | **yes (200)** |
+| `normal_rate8` (8 req/s) | stock `mlx_lm.server` | 168.9 | 0.0% | 0.39 | 3.78 | no (404) |
+| `normal_rate8` (8 req/s) | **MiniServe** | **171.5** | 0.0% | **0.12** | **3.84** | **yes (200)** |
+| `mix_rate3` (3 req/s) | stock `mlx_lm.server` | 134.3 | 0.0% | 0.58 | 3.51 | no (404) |
+| `mix_rate3` (3 req/s) | **MiniServe** | **136.9** | 0.0% | **0.16** | **3.57** | **yes (200)** |
+| `long_prompt_interference` (4 req/s) | stock `mlx_lm.server` | 135.3 | 0.0% | 0.50 | 2.78 | no (404) |
+| `long_prompt_interference` (4 req/s) | **MiniServe** | **141.2** | 0.0% | 0.55 | **2.91** | **yes (200)** |
+| `overload_burst` (16 req/s) | stock `mlx_lm.server` | 316.4 | 0.0% | 2.05 | 5.48 | no (404) |
+| `overload_burst` (16 req/s) | **MiniServe** | **335.5** | 41.7% (429) | **0.64** | **6.36** | **yes (200)** |
 
-- On normal and mixed load, MiniServe matches or slightly beats stock `mlx_lm.server` (+4–6.5%
-  throughput, 2.6–3.1× faster TTFT p95), confirming the scheduling layer adds no overhead.
-- Under `overload_burst`, stock `mlx_lm.server` queues unboundedly and violates the 2 s TTFT SLO
-  (p95 2.54 s); MiniServe sheds excess load with `429 + Retry-After`, holding TTFT p95 at 0.69 s
-  (3.7× lower) and lifting goodput by +41% (5.80 vs 4.12 req/s).
+- On normal and mixed load, MiniServe matches or slightly beats stock `mlx_lm.server` (+1.6–1.9%
+  throughput, 3.2–3.6× faster TTFT p95), confirming the scheduling layer adds no overhead.
+- Under `long_prompt_interference`, MiniServe keeps the throughput edge (+4.4% tok/s, goodput 2.91 vs
+  2.78 req/s); TTFT p95 is parity this run (0.55 vs 0.50 s).
+- Under `overload_burst`, stock `mlx_lm.server` queues unboundedly and lands just past the 2 s TTFT
+  SLO (p95 2.05 s, p99 2.06 s); MiniServe sheds excess load with `429 + Retry-After`, holding TTFT
+  p95 at 0.64 s (3.2× lower) and lifting goodput by +16% (6.36 vs 5.48 req/s).
 
 ### Simulated vs measured
 
-- Throughput error is ≤1% at rates 1–2 and ≤7% for sequential at every rate, but diverges at saturation:
-  −23% (static) and −26% (continuous) at rate 8.
+- Throughput error is ≤1% at rates 1–2 and ≤8% for sequential at every rate, but diverges at saturation:
+  −22% (static) and −26% (continuous) at rate 8.
 - The direction matches the documented cost-model limitation: decode time is sublinear in batch size
   (7.5 ms at B=1, 11.3 ms at B=4), so the linear fit overestimates decode cost in large batches and the
   simulator under-predicts batching gains exactly when batches are fullest. Simulated TTFT under queueing
@@ -159,9 +184,9 @@ keeps batching active) on identical English prose prompts (`benchmarks/results/s
 ### Soak
 
 3 minutes at 2 req/s with 10% cancellations (360 requests): 322 completed, 38 cancelled, 0 rejected,
-0 failed. TTFT p99 0.15 s, ITL p95 10.4 ms, 80.5 tok/s. All checks pass: blocks and KV bytes fully
-released, scheduler invariants hold, memory flat (final-quarter growth 8.3 MB, within the check's bound),
-no thermal warnings.
+0 failed. TTFT p99 0.15 s, ITL p95 10.3 ms, 80.5 tok/s. All checks pass: blocks and KV bytes fully
+released, scheduler invariants hold, memory flat (final-quarter growth −30.9 MB, i.e. flat to slightly
+shrinking), no thermal warnings.
 
 ## Known limitations
 

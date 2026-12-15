@@ -6,7 +6,7 @@ import asyncio
 import platform
 import subprocess
 import time
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -49,13 +49,13 @@ class RunOutcome:
         return 1000 * self.scheduler_seconds / self.iterations if self.iterations else 0.0
 
 
-def load_backend(model: str = DEFAULT_MODEL) -> BatchedMLXBackend:
+def load_backend(model: str = DEFAULT_MODEL, **backend_kwargs: Any) -> BatchedMLXBackend:
     global _baseline_pressure
     _baseline_pressure = memory_pressure_level()
     if _baseline_pressure > 1:
         print(f"note: memory pressure level is already {_baseline_pressure}; stopping on any rise")
     mx.set_memory_limit(MEMORY_LIMIT_BYTES)
-    return BatchedMLXBackend.from_pretrained(model)
+    return BatchedMLXBackend.from_pretrained(model, **backend_kwargs)
 
 
 def thermal_state() -> str:
@@ -125,6 +125,7 @@ async def run_real(
     *,
     sample_interval_s: float = 0.1,
     step_pause_s: float = 0.0,
+    prompt_fn: Callable[[TraceEntry], list[int]] | None = None,
 ) -> RunOutcome:
     """Replay `trace` open-loop against the real backend and collect results and memory data."""
     mx.reset_peak_memory()
@@ -153,13 +154,20 @@ async def run_real(
             if rss:
                 outcome.memory_trace.append((now - t_start, mx.get_active_memory(), rss))
                 if rss > RSS_ABORT_BYTES or pressure_rose():
-                    raise WatchdogTripped(f"rss={rss / 1024**3:.1f} GiB or memory pressure rising")
+                    level = memory_pressure_level()
+                    cause = f"rss={rss / 1024**3:.1f} GiB" if rss > RSS_ABORT_BYTES else ""
+                    if level > _baseline_pressure:
+                        cause = (f"{cause}; " if cause else "") + (
+                            f"memory pressure level {level} > baseline {_baseline_pressure}"
+                        )
+                    raise WatchdogTripped(cause)
                 last_pressure_check = now
             await asyncio.sleep(sample_interval_s)
 
     watchdog = asyncio.create_task(sampler())
     try:
-        outcome.results = await _run_guarded(trace, service, watchdog)
+        sender = EngineSender(service, prompt_fn) if prompt_fn else EngineSender(service)
+        outcome.results = await _run_guarded(trace, service, watchdog, sender)
     finally:
         stop.set()
         watchdog.cancel()
@@ -180,9 +188,12 @@ async def run_real(
 
 
 async def _run_guarded(
-    trace: Sequence[TraceEntry], service: EngineService, watchdog: asyncio.Task[None]
+    trace: Sequence[TraceEntry],
+    service: EngineService,
+    watchdog: asyncio.Task[None],
+    sender: EngineSender,
 ) -> list[RequestResult]:
-    run = asyncio.create_task(run_open_loop(trace, EngineSender(service)))
+    run = asyncio.create_task(run_open_loop(trace, sender))
     done, _ = await asyncio.wait({run, watchdog}, return_when=asyncio.FIRST_COMPLETED)
     if watchdog in done:
         run.cancel()
