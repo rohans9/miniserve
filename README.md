@@ -6,12 +6,31 @@ already provides. The contribution is the scheduler, admission control, KV block
 a load generator and benchmarks, not batching itself. See
 [ADR 0001](docs/adr/0001-contribution-framing.md) and [what we reuse from `mlx-lm`](docs/mlx_lm_reuse.md).
 
-**Status:** Tier 1 code is complete: request lifecycle, KV block manager, reference scheduler, simulator, MLX
-single-sequence and continuous-batching backends, HTTP API (OpenAI-style `/v1/completions`, SSE streaming,
-backpressure), Prometheus metrics, load generator, and benchmark/soak scripts. Greedy batched output matches a
-single-sequence reference. Benchmark and soak results are recorded; see
-[the benchmark report](docs/benchmark_report.md). Baseline measurements are in
-[docs/baseline_report.md](docs/baseline_report.md) and KV accounting in [docs/kv_accounting.md](docs/kv_accounting.md).
+**Status:** Tier 1 and Tier 2 are complete and measured: request lifecycle, KV block manager, reference and
+Rust schedulers, simulator, MLX single-sequence and continuous-batching backends, HTTP API
+(OpenAI-style `/v1/completions`, SSE streaming, backpressure, Prometheus metrics), load generator, and
+benchmark/soak scripts. Greedy batched output matches a single-sequence reference. Recorded results:
+54-run benchmark + soak, head-to-head vs stock `mlx_lm.server`, real-model chunked-prefill sweep, binding
+admission ablation — see [the benchmark report](docs/benchmark_report.md), the
+[writeup](docs/writeup.md) and [operations evidence](docs/operations.md).
+
+## Results at a glance
+
+| Question | Measured answer |
+|---|---|
+| Cost of the scheduling layer vs stock `mlx_lm.server` over HTTP | None: +4–6.5% tok/s, TTFT p95 2.6–3.1× lower |
+| Overload (16 req/s, 2× capacity) | Stock queues unboundedly, TTFT p95 2.54 s (SLO miss); MiniServe sheds with `429 + Retry-After`, holds 0.69 s, goodput +41% |
+| Continuous batching vs sequential | 2.1× tok/s at 8 req/s (293 vs 137); TTFT SLO held where sequential fails |
+| Long-prompt stalls (chunked prefill, budget 128) | Worst-case decode stall 273.8 → 46.1 ms (~6×) for −3% throughput |
+| Admission control, binding 24 MiB budget | Bounded bypass beats strict FIFO (+6.2% tok/s, −14% TTFT p95); no admission control exceeds the budget 8× |
+| KV memory prediction | 0% error vs `cache.nbytes`; +56% mixed-batch padding overhead found and bounded |
+
+![Rate sweep](docs/images/rate_sweep.png)
+![MiniServe vs stock mlx_lm.server](docs/images/stock_vs_miniserve.png)
+![Chunked prefill](docs/images/chunked_prefill.png)
+
+Full protocol, tables and caveats: [benchmark report](docs/benchmark_report.md) · narrative:
+[writeup](docs/writeup.md) · live metrics and disconnect handling: [operations](docs/operations.md).
 
 ## Architecture
 
@@ -70,9 +89,9 @@ Each tier starts only after the previous one is tested and benchmarked.
 | `src/miniserve/` | Package: `backends/` (`ModelBackend`, simulated, MLX and batched MLX backends, KV accounting, cost model), `engine/` (request state machine, engine loop, threaded service, simulator), `sched_ref/` (block manager, scheduler, `SchedulerLike` protocol, Rust-backed `RustScheduler`), `api/` (FastAPI app), `metrics/`, `loadgen/` |
 | `rust/` | Cargo workspace: `miniserve-core` (scheduler, block manager) and `miniserve-py` (PyO3/maturin bindings, module `miniserve_core_py`) |
 | `tests/` | Unit and property tests (hypothesis); real-model tests are marked `mlx` and excluded by default |
-| `scripts/` | Measurement scripts that need MLX: `benchmark.py`, `soak.py`, `plot_benchmarks.py`, `kv_accounting.py`, `fit_cost_model.py`. Model-free: `scheduler_overhead.py`, `sim_ablations.py` |
+| `scripts/` | Measurement scripts that need MLX: `benchmark.py`, `bench_chunked_prefill.py`, `bench_stock_mlx.py`, `soak.py`, `plot_benchmarks.py`, `kv_accounting.py`, `fit_cost_model.py`; `serve.py` launches the HTTP server. Model-free: `demo_disconnect.py`, `scheduler_overhead.py`, `sim_ablations.py` |
 | `benchmarks/results/` | Raw benchmark outputs (CSV/JSON) |
-| `docs/` | Baseline, KV accounting and benchmark reports, `mlx-lm` reuse analysis, ADRs |
+| `docs/` | Baseline, KV accounting, benchmark and operations reports, `mlx-lm` reuse analysis, writeup, ADRs |
 
 ## Setup
 
@@ -104,6 +123,10 @@ pytest -m mlx
 .venv/bin/python scripts/benchmark.py --cooldown 10   # real-model benchmark (sustained GPU load)
 .venv/bin/python scripts/plot_benchmarks.py
 .venv/bin/python scripts/soak.py                      # ~3 minute leak/flatness check
+.venv/bin/python scripts/bench_stock_mlx.py           # head-to-head vs stock mlx_lm.server
+.venv/bin/python scripts/bench_chunked_prefill.py     # real-model chunked-prefill sweep
+.venv/bin/python scripts/serve.py --port 8000         # run the HTTP server
+.venv/bin/python scripts/demo_disconnect.py           # live /metrics + disconnect demo (no GPU)
 ```
 
 ## Limitations

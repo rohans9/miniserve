@@ -1,0 +1,283 @@
+# MiniServe live `/metrics` scrape
+
+Produced by `scripts/demo_disconnect.py` (simulated backend, 2026-12-15).
+
+## 1. Idle (fresh server)
+```
+# HELP miniserve_requests_completed_total Requests completed
+# TYPE miniserve_requests_completed_total counter
+miniserve_requests_completed_total 0
+# HELP miniserve_requests_rejected_total Requests rejected
+# TYPE miniserve_requests_rejected_total counter
+miniserve_requests_rejected_total 0
+# HELP miniserve_requests_cancelled_total Requests cancelled
+# TYPE miniserve_requests_cancelled_total counter
+miniserve_requests_cancelled_total 0
+# HELP miniserve_requests_failed_total Requests failed
+# TYPE miniserve_requests_failed_total counter
+miniserve_requests_failed_total 0
+# HELP miniserve_output_tokens_total Generated tokens
+# TYPE miniserve_output_tokens_total counter
+miniserve_output_tokens_total 0
+# HELP miniserve_scheduler_seconds_total Time spent in scheduler plan()/update()
+# TYPE miniserve_scheduler_seconds_total counter
+miniserve_scheduler_seconds_total 0
+# HELP miniserve_ttft_seconds Time to first token
+# TYPE miniserve_ttft_seconds histogram
+miniserve_ttft_seconds_bucket{le="0.05"} 0
+miniserve_ttft_seconds_bucket{le="0.1"} 0
+miniserve_ttft_seconds_bucket{le="0.25"} 0
+miniserve_ttft_seconds_bucket{le="0.5"} 0
+miniserve_ttft_seconds_bucket{le="1"} 0
+miniserve_ttft_seconds_bucket{le="2"} 0
+miniserve_ttft_seconds_bucket{le="5"} 0
+miniserve_ttft_seconds_bucket{le="10"} 0
+miniserve_ttft_seconds_bucket{le="30"} 0
+miniserve_ttft_seconds_bucket{le="+Inf"} 0
+miniserve_ttft_seconds_sum 0
+miniserve_ttft_seconds_count 0
+# HELP miniserve_e2e_seconds End-to-end latency
+# TYPE miniserve_e2e_seconds histogram
+miniserve_e2e_seconds_bucket{le="0.1"} 0
+miniserve_e2e_seconds_bucket{le="0.25"} 0
+miniserve_e2e_seconds_bucket{le="0.5"} 0
+miniserve_e2e_seconds_bucket{le="1"} 0
+miniserve_e2e_seconds_bucket{le="2"} 0
+miniserve_e2e_seconds_bucket{le="5"} 0
+miniserve_e2e_seconds_bucket{le="10"} 0
+miniserve_e2e_seconds_bucket{le="30"} 0
+miniserve_e2e_seconds_bucket{le="60"} 0
+miniserve_e2e_seconds_bucket{le="120"} 0
+miniserve_e2e_seconds_bucket{le="+Inf"} 0
+miniserve_e2e_seconds_sum 0
+miniserve_e2e_seconds_count 0
+# HELP miniserve_queued_requests Requests waiting for admission
+# TYPE miniserve_queued_requests gauge
+miniserve_queued_requests 0
+# HELP miniserve_active_requests Requests admitted and running
+# TYPE miniserve_active_requests gauge
+miniserve_active_requests 0
+# HELP miniserve_kv_blocks_used KV blocks reserved
+# TYPE miniserve_kv_blocks_used gauge
+miniserve_kv_blocks_used 0
+# HELP miniserve_kv_tokens_in_use Cached tokens in active sequences
+# TYPE miniserve_kv_tokens_in_use gauge
+miniserve_kv_tokens_in_use 0
+# HELP miniserve_kv_blocks_total KV blocks in the pool
+# TYPE miniserve_kv_blocks_total gauge
+miniserve_kv_blocks_total 256
+# HELP miniserve_kv_cache_bytes Bytes held by backend KV caches
+# TYPE miniserve_kv_cache_bytes gauge
+miniserve_kv_cache_bytes 0
+```
+
+## 2. During generation (client just disconnected)
+```
+# HELP miniserve_requests_completed_total Requests completed
+# TYPE miniserve_requests_completed_total counter
+miniserve_requests_completed_total 0
+# HELP miniserve_requests_rejected_total Requests rejected
+# TYPE miniserve_requests_rejected_total counter
+miniserve_requests_rejected_total 0
+# HELP miniserve_requests_cancelled_total Requests cancelled
+# TYPE miniserve_requests_cancelled_total counter
+miniserve_requests_cancelled_total 0
+# HELP miniserve_requests_failed_total Requests failed
+# TYPE miniserve_requests_failed_total counter
+miniserve_requests_failed_total 0
+# HELP miniserve_output_tokens_total Generated tokens
+# TYPE miniserve_output_tokens_total counter
+miniserve_output_tokens_total 1
+# HELP miniserve_scheduler_seconds_total Time spent in scheduler plan()/update()
+# TYPE miniserve_scheduler_seconds_total counter
+miniserve_scheduler_seconds_total 3.9166e-05
+# HELP miniserve_ttft_seconds Time to first token
+# TYPE miniserve_ttft_seconds histogram
+miniserve_ttft_seconds_bucket{le="0.05"} 0
+miniserve_ttft_seconds_bucket{le="0.1"} 0
+miniserve_ttft_seconds_bucket{le="0.25"} 0
+miniserve_ttft_seconds_bucket{le="0.5"} 0
+miniserve_ttft_seconds_bucket{le="1"} 0
+miniserve_ttft_seconds_bucket{le="2"} 0
+miniserve_ttft_seconds_bucket{le="5"} 0
+miniserve_ttft_seconds_bucket{le="10"} 0
+miniserve_ttft_seconds_bucket{le="30"} 0
+miniserve_ttft_seconds_bucket{le="+Inf"} 0
+miniserve_ttft_seconds_sum 0
+miniserve_ttft_seconds_count 0
+# HELP miniserve_e2e_seconds End-to-end latency
+# TYPE miniserve_e2e_seconds histogram
+miniserve_e2e_seconds_bucket{le="0.1"} 0
+miniserve_e2e_seconds_bucket{le="0.25"} 0
+miniserve_e2e_seconds_bucket{le="0.5"} 0
+miniserve_e2e_seconds_bucket{le="1"} 0
+miniserve_e2e_seconds_bucket{le="2"} 0
+miniserve_e2e_seconds_bucket{le="5"} 0
+miniserve_e2e_seconds_bucket{le="10"} 0
+miniserve_e2e_seconds_bucket{le="30"} 0
+miniserve_e2e_seconds_bucket{le="60"} 0
+miniserve_e2e_seconds_bucket{le="120"} 0
+miniserve_e2e_seconds_bucket{le="+Inf"} 0
+miniserve_e2e_seconds_sum 0
+miniserve_e2e_seconds_count 0
+# HELP miniserve_queued_requests Requests waiting for admission
+# TYPE miniserve_queued_requests gauge
+miniserve_queued_requests 0
+# HELP miniserve_active_requests Requests admitted and running
+# TYPE miniserve_active_requests gauge
+miniserve_active_requests 1
+# HELP miniserve_kv_blocks_used KV blocks reserved
+# TYPE miniserve_kv_blocks_used gauge
+miniserve_kv_blocks_used 32
+# HELP miniserve_kv_tokens_in_use Cached tokens in active sequences
+# TYPE miniserve_kv_tokens_in_use gauge
+miniserve_kv_tokens_in_use 6
+# HELP miniserve_kv_blocks_total KV blocks in the pool
+# TYPE miniserve_kv_blocks_total gauge
+miniserve_kv_blocks_total 256
+# HELP miniserve_kv_cache_bytes Bytes held by backend KV caches
+# TYPE miniserve_kv_cache_bytes gauge
+miniserve_kv_cache_bytes 196608
+```
+Scheduler status: {'queued': 0, 'active': 1, 'prefilling': 0, 'running': 1, 'blocks_total': 256, 'blocks_used': 32, 'blocks_free': 224, 'tokens_in_use': 6, 'scheduler_seconds': 3.9165999623946846e-05, 'iterations': 2, 'completed': 0, 'rejected': 0, 'cancelled': 0, 'failed': 0, 'max_active_seqs': 4, 'max_batch_tokens': 512, 'healthy': True}
+
+## 3. After disconnect (cancel + release observed)
+```
+# HELP miniserve_requests_completed_total Requests completed
+# TYPE miniserve_requests_completed_total counter
+miniserve_requests_completed_total 0
+# HELP miniserve_requests_rejected_total Requests rejected
+# TYPE miniserve_requests_rejected_total counter
+miniserve_requests_rejected_total 0
+# HELP miniserve_requests_cancelled_total Requests cancelled
+# TYPE miniserve_requests_cancelled_total counter
+miniserve_requests_cancelled_total 1
+# HELP miniserve_requests_failed_total Requests failed
+# TYPE miniserve_requests_failed_total counter
+miniserve_requests_failed_total 0
+# HELP miniserve_output_tokens_total Generated tokens
+# TYPE miniserve_output_tokens_total counter
+miniserve_output_tokens_total 1
+# HELP miniserve_scheduler_seconds_total Time spent in scheduler plan()/update()
+# TYPE miniserve_scheduler_seconds_total counter
+miniserve_scheduler_seconds_total 3.9166e-05
+# HELP miniserve_ttft_seconds Time to first token
+# TYPE miniserve_ttft_seconds histogram
+miniserve_ttft_seconds_bucket{le="0.05"} 0
+miniserve_ttft_seconds_bucket{le="0.1"} 0
+miniserve_ttft_seconds_bucket{le="0.25"} 0
+miniserve_ttft_seconds_bucket{le="0.5"} 0
+miniserve_ttft_seconds_bucket{le="1"} 0
+miniserve_ttft_seconds_bucket{le="2"} 0
+miniserve_ttft_seconds_bucket{le="5"} 0
+miniserve_ttft_seconds_bucket{le="10"} 0
+miniserve_ttft_seconds_bucket{le="30"} 0
+miniserve_ttft_seconds_bucket{le="+Inf"} 0
+miniserve_ttft_seconds_sum 0
+miniserve_ttft_seconds_count 0
+# HELP miniserve_e2e_seconds End-to-end latency
+# TYPE miniserve_e2e_seconds histogram
+miniserve_e2e_seconds_bucket{le="0.1"} 0
+miniserve_e2e_seconds_bucket{le="0.25"} 0
+miniserve_e2e_seconds_bucket{le="0.5"} 0
+miniserve_e2e_seconds_bucket{le="1"} 0
+miniserve_e2e_seconds_bucket{le="2"} 0
+miniserve_e2e_seconds_bucket{le="5"} 0
+miniserve_e2e_seconds_bucket{le="10"} 0
+miniserve_e2e_seconds_bucket{le="30"} 0
+miniserve_e2e_seconds_bucket{le="60"} 0
+miniserve_e2e_seconds_bucket{le="120"} 0
+miniserve_e2e_seconds_bucket{le="+Inf"} 0
+miniserve_e2e_seconds_sum 0
+miniserve_e2e_seconds_count 0
+# HELP miniserve_queued_requests Requests waiting for admission
+# TYPE miniserve_queued_requests gauge
+miniserve_queued_requests 0
+# HELP miniserve_active_requests Requests admitted and running
+# TYPE miniserve_active_requests gauge
+miniserve_active_requests 0
+# HELP miniserve_kv_blocks_used KV blocks reserved
+# TYPE miniserve_kv_blocks_used gauge
+miniserve_kv_blocks_used 0
+# HELP miniserve_kv_tokens_in_use Cached tokens in active sequences
+# TYPE miniserve_kv_tokens_in_use gauge
+miniserve_kv_tokens_in_use 0
+# HELP miniserve_kv_blocks_total KV blocks in the pool
+# TYPE miniserve_kv_blocks_total gauge
+miniserve_kv_blocks_total 256
+# HELP miniserve_kv_cache_bytes Bytes held by backend KV caches
+# TYPE miniserve_kv_cache_bytes gauge
+miniserve_kv_cache_bytes 0
+```
+Scheduler status: {'queued': 0, 'active': 0, 'prefilling': 0, 'running': 0, 'blocks_total': 256, 'blocks_used': 0, 'blocks_free': 256, 'tokens_in_use': 0, 'scheduler_seconds': 3.9165999623946846e-05, 'iterations': 2, 'completed': 0, 'rejected': 0, 'cancelled': 1, 'failed': 0, 'max_active_seqs': 4, 'max_batch_tokens': 512, 'healthy': True}
+
+## 4. After 3 completed requests (histograms populated)
+```
+# HELP miniserve_requests_completed_total Requests completed
+# TYPE miniserve_requests_completed_total counter
+miniserve_requests_completed_total 3
+# HELP miniserve_requests_rejected_total Requests rejected
+# TYPE miniserve_requests_rejected_total counter
+miniserve_requests_rejected_total 0
+# HELP miniserve_requests_cancelled_total Requests cancelled
+# TYPE miniserve_requests_cancelled_total counter
+miniserve_requests_cancelled_total 1
+# HELP miniserve_requests_failed_total Requests failed
+# TYPE miniserve_requests_failed_total counter
+miniserve_requests_failed_total 0
+# HELP miniserve_output_tokens_total Generated tokens
+# TYPE miniserve_output_tokens_total counter
+miniserve_output_tokens_total 49
+# HELP miniserve_scheduler_seconds_total Time spent in scheduler plan()/update()
+# TYPE miniserve_scheduler_seconds_total counter
+miniserve_scheduler_seconds_total 0.00174196
+# HELP miniserve_ttft_seconds Time to first token
+# TYPE miniserve_ttft_seconds histogram
+miniserve_ttft_seconds_bucket{le="0.05"} 3
+miniserve_ttft_seconds_bucket{le="0.1"} 3
+miniserve_ttft_seconds_bucket{le="0.25"} 3
+miniserve_ttft_seconds_bucket{le="0.5"} 3
+miniserve_ttft_seconds_bucket{le="1"} 3
+miniserve_ttft_seconds_bucket{le="2"} 3
+miniserve_ttft_seconds_bucket{le="5"} 3
+miniserve_ttft_seconds_bucket{le="10"} 3
+miniserve_ttft_seconds_bucket{le="30"} 3
+miniserve_ttft_seconds_bucket{le="+Inf"} 3
+miniserve_ttft_seconds_sum 0.0707349
+miniserve_ttft_seconds_count 3
+# HELP miniserve_e2e_seconds End-to-end latency
+# TYPE miniserve_e2e_seconds histogram
+miniserve_e2e_seconds_bucket{le="0.1"} 0
+miniserve_e2e_seconds_bucket{le="0.25"} 0
+miniserve_e2e_seconds_bucket{le="0.5"} 3
+miniserve_e2e_seconds_bucket{le="1"} 3
+miniserve_e2e_seconds_bucket{le="2"} 3
+miniserve_e2e_seconds_bucket{le="5"} 3
+miniserve_e2e_seconds_bucket{le="10"} 3
+miniserve_e2e_seconds_bucket{le="30"} 3
+miniserve_e2e_seconds_bucket{le="60"} 3
+miniserve_e2e_seconds_bucket{le="120"} 3
+miniserve_e2e_seconds_bucket{le="+Inf"} 3
+miniserve_e2e_seconds_sum 1.14967
+miniserve_e2e_seconds_count 3
+# HELP miniserve_queued_requests Requests waiting for admission
+# TYPE miniserve_queued_requests gauge
+miniserve_queued_requests 0
+# HELP miniserve_active_requests Requests admitted and running
+# TYPE miniserve_active_requests gauge
+miniserve_active_requests 0
+# HELP miniserve_kv_blocks_used KV blocks reserved
+# TYPE miniserve_kv_blocks_used gauge
+miniserve_kv_blocks_used 0
+# HELP miniserve_kv_tokens_in_use Cached tokens in active sequences
+# TYPE miniserve_kv_tokens_in_use gauge
+miniserve_kv_tokens_in_use 0
+# HELP miniserve_kv_blocks_total KV blocks in the pool
+# TYPE miniserve_kv_blocks_total gauge
+miniserve_kv_blocks_total 256
+# HELP miniserve_kv_cache_bytes Bytes held by backend KV caches
+# TYPE miniserve_kv_cache_bytes gauge
+miniserve_kv_cache_bytes 0
+```
+Scheduler status: {'queued': 0, 'active': 0, 'prefilling': 0, 'running': 0, 'blocks_total': 256, 'blocks_used': 0, 'blocks_free': 256, 'tokens_in_use': 0, 'scheduler_seconds': 0.001741957021295093, 'iterations': 53, 'completed': 3, 'rejected': 0, 'cancelled': 1, 'failed': 0, 'max_active_seqs': 4, 'max_batch_tokens': 512, 'healthy': True}
+
