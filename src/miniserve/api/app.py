@@ -32,6 +32,7 @@ class GenerateRequest(BaseModel):
 class CompletionRequest(GenerateRequest):
     model: str | None = None
     stream: bool = False
+    stream_options: dict[str, Any] | None = None
 
 
 def create_app(
@@ -112,6 +113,7 @@ def create_app(
         stops: list[str],
         render: Callable[[str, str | None, int | None], str],
         include_empty: bool = False,
+        usage_builder: Callable[[int], dict[str, Any]] | None = None,
     ) -> AsyncIterator[str]:
         streamer = TextStreamer(service.backend.detokenize, stops)
         async with contextlib.aclosing(service.events(sub)) as events:
@@ -123,6 +125,8 @@ def create_app(
                 if event.final is not None:
                     tail = streamer.flush()
                     yield render(tail, event.finish_reason or event.final, None)
+        if usage_builder is not None:
+            yield f"data: {json.dumps(usage_builder(len(streamer.tokens)))}\n\n"
         yield "data: [DONE]\n\n"
 
     @app.post("/v1/completions", response_model=None)
@@ -142,11 +146,24 @@ def create_app(
             }
 
         if body.stream:
+            include_usage = bool((body.stream_options or {}).get("include_usage"))
+
+            def usage_chunk(count: int) -> dict[str, Any]:
+                return {
+                    "id": cid,
+                    "object": "text_completion",
+                    "created": created,
+                    "model": model,
+                    "choices": [],
+                    "usage": _usage(len(prompt), count),
+                }
+
             return sse(
                 stream_events(
                     sub,
                     stops,
                     lambda text, reason, _: f"data: {json.dumps(chunk(text, reason))}\n\n",
+                    usage_builder=usage_chunk if include_usage else None,
                 )
             )
         streamer, reason = await collect(sub, stops, request)

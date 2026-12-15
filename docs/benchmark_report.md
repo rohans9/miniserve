@@ -87,21 +87,64 @@ project machine (Apple M5, 16 GiB, pinned `mlx` 0.32.5 / `mlx-lm` 0.32.2). Plots
 - The +56% mixed-batch padding overhead from [KV accounting](kv_accounting.md) did not bind: four active
   sequences of this mix stay far below the 2 GiB budget.
 
-### Admission ablation (`admission_ablation.png`) — null result
+### Admission ablation (binding budget, `admission_ablation_binding.png`)
 
-| Variant | Output tok/s | Goodput (req/s) | TTFT p95 (s) | ITL p95 (ms) | E2E p95 (s) | Rejected | Block util | Sim tok/s (err) |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| memory_aware | 146.0±0.4 | 3.65 | 0.092 | 14.0 | 0.62 | 0.0% | 0.21 | 139 (−5%) |
-| no_admission_control | 145.2±0.8 | 3.63 | 0.087 | 13.9 | 0.63 | 0.0% | 0.00 | 139 (−4%) |
-| strict_fifo | 143.5±3.4 | 3.59 | 0.100 | 16.7 | 0.68 | 0.0% | 0.23 | 139 (−3%) |
+The initial 48-block cell (`admission_ablation.png`) was a null result at `max_active_seqs=4` (21%
+utilization). Raising `max_active_seqs=8` on a 60/40 short (64+32 tok, 6 blocks) / long (512+64
+tok, 36 blocks) mix at 6 req/s makes the 48-block (24 MiB) budget bind:
 
-- The three policies are indistinguishable: 0% rejections, throughput within noise.
-- Cause: the 48-block budget never binds. With `max_active_seqs=4` and ~182 expected tokens per request
-  (~12 blocks), average reservation stays near 21% of the budget, so the active limit binds before memory
-  does — exactly what the [baseline report](baseline_report.md) predicted ("the budget is not the binding
-  constraint at `max_active_seqs` 4–8; raise the load or lengths to make admission matter").
-- Consequence: admission control currently has no measured benefit. Demonstrating it needs a budget that
-  binds (roughly 24–32 blocks for this workload, or longer outputs) — recorded as a follow-up cell.
+| Variant | Output tok/s | Rejected | TTFT p95 (s) | E2E p95 (s) | Peak KV (actual) | Budget |
+|---|---:|---:|---:|---:|---:|---:|
+| `memory_aware` (bypass ≤ 8) | 191.4 | 0.0% | 1.58 | 2.14 | 72.0 MiB | 24 MiB |
+| `strict_fifo` (bypass = 0) | 180.3 | 0.0% | 1.84 | 2.24 | 72.0 MiB | 24 MiB |
+| `no_admission_control` | 240.7 | 0.0% | 0.40 | 1.26 | 192.0 MiB | 24 MiB |
+
+- `memory_aware` outperforms `strict_fifo` on both throughput (+6.2%) and TTFT p95 (−14%) under the
+  same logical block budget.
+- `no_admission_control` achieves higher throughput only by blowing **8× past the 24 MiB logical KV
+  budget** (192 MiB actual, amplified by mixed-batch left-padding).
+
+### Real-model chunked prefill (`chunked_prefill.png`)
+
+24 requests at 4 req/s, 80% short (16–64 tok) / 20% long (1024 tok) prompts, outputs 32–64 tok,
+`max_active_seqs=4`, mean of 2 repeats (`benchmarks/results/real_chunked_prefill.csv`):
+
+| `max_batch_tokens` | Measured ITL p99 (ms) | Measured ITL max (ms) | Measured TTFT p95 (s) | Output tok/s | Sim ITL p99 (ms) |
+|---:|---:|---:|---:|---:|---:|
+| 64 | 33.2 | 109.1 | 1.66 | 220.8 | 26.9 |
+| **128** | **43.6** | **46.1** | **1.40** | **232.3** | **42.0** |
+| 256 | 76.0 | 79.4 | 1.30 | 238.4 | 72.2 |
+| 512 | 49.1 | 203.9 | 1.23 | 243.8 | 132.6 |
+| 2048 (no chunking) | 32.9 | 273.8 | 1.27 | 240.1 | 26.2 |
+
+- At `max_batch_tokens=128`, real hardware matches the simulator's 42.0 ms prediction closely:
+  **43.6 ms ITL p99** and **46.1 ms ITL max vs 273.8 ms unchunked (~6× lower worst-case decode
+  stall)** for only −3.2% throughput.
+- At `budget=2048`, `itl_p99` misses the 2–3 stall events from the 3 long prompts in the 24-request
+  trace; `itl_max` captures the full 273.8 ms stall.
+
+### Head-to-head vs stock `mlx_lm.server` (`stock_vs_miniserve.png`)
+
+Both servers run as separate localhost processes, driven by the identical OpenAI `/v1/completions`
+SSE client (`stream_options.include_usage=true`, `temperature=0.0`, no `seed` so `mlx_lm.server`
+keeps batching active) on identical English prose prompts (`benchmarks/results/stock_vs_miniserve.csv`):
+
+| Scenario | Server | tok/s | Rejected | TTFT p95 (s) | Goodput (req/s) | Prometheus `/metrics` |
+|---|---|---:|---:|---:|---:|---|
+| `normal_rate8` (8 req/s) | stock `mlx_lm.server` | 163.2 | 0.0% | 0.52 | 3.65 | no (404) |
+| `normal_rate8` (8 req/s) | **MiniServe** | **169.8** | 0.0% | **0.17** | **3.80** | **yes (200)** |
+| `mix_rate3` (3 req/s) | stock `mlx_lm.server` | 132.2 | 0.0% | 0.59 | 3.45 | no (404) |
+| `mix_rate3` (3 req/s) | **MiniServe** | **136.9** | 0.0% | **0.23** | **3.57** | **yes (200)** |
+| `long_prompt_interference` (4 req/s) | stock `mlx_lm.server` | 131.5 | 0.0% | 0.53 | 2.71 | no (404) |
+| `long_prompt_interference` (4 req/s) | **MiniServe** | **140.0** | 0.0% | **0.51** | **2.88** | **yes (200)** |
+| `overload_burst` (16 req/s) | stock `mlx_lm.server` | 277.5 | 0.0% | 2.54 | 4.12 | no (404) |
+| `overload_burst` (16 req/s) | **MiniServe** | **299.6** | 41.7% (429) | **0.69** | **5.80** | **yes (200)** |
+
+- On normal and mixed load, MiniServe matches or slightly beats stock `mlx_lm.server` (+4–6.5%
+  throughput, 2.6–3.1× faster TTFT p95), confirming the scheduling layer adds no overhead.
+- Under `overload_burst`, stock `mlx_lm.server` queues unboundedly and violates the 2 s TTFT SLO
+  (p95 2.54 s); MiniServe sheds excess load with `429 + Retry-After`, holding TTFT p95 at 0.69 s
+  (3.7× lower) and lifting goodput by +41% (5.80 vs 4.12 req/s).
 
 ### Simulated vs measured
 

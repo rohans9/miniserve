@@ -49,7 +49,7 @@ FastAPI layer ──► RequestManager (lifecycle, queue, streams)
 |---|---|---|
 | 0 | Model check, baseline, `mlx-lm` reuse analysis, scaffold, state machine | Done |
 | 1 | Block manager, FIFO scheduler with memory-aware admission, simulator, MLX continuous batching, API, load generator, metrics, benchmark report | Done |
-| 2 | Rust scheduler and block manager (PyO3), differential and property tests, chunked-prefill and block-size ablations | Code and simulated/overhead benchmarks done, see [Tier 2 report](docs/tier2_report.md); real-model Tier 2 runs and `mlx-lm` baseline not run |
+| 2 | Rust scheduler and block manager (PyO3), differential and property tests, chunked-prefill and block-size ablations | Done (Rust core, simulated ablations, stock `mlx_lm.server` baseline, binding admission ablation, real-model chunked prefill), see [Tier 2 report](docs/tier2_report.md) and [benchmark report](docs/benchmark_report.md) |
 | 3 | Stretch: `llama.cpp` baseline, extra scheduling policies, prefix caching | Not started |
 
 Each tier starts only after the previous one is tested and benchmarked.

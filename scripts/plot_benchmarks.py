@@ -99,27 +99,108 @@ def plot_mix(real: list[Row]) -> None:
     plt.close(fig)
 
 
-def plot_ablation(real: list[Row]) -> None:
+def plot_ablation(
+    real: list[Row],
+    experiment: str = "ablation",
+    filename: str = "admission_ablation.png",
+    title: str = "Admission control ablation under a constrained KV budget",
+) -> None:
     mib = 2**20
     fig, axes = plt.subplots(1, 3, figsize=(14, 3.8))
-    peak = [mean_std(select(real, "ablation", v), "peak_cache_bytes") for v in ABLATIONS]
+    peak = [mean_std(select(real, experiment, v), "peak_cache_bytes") for v in ABLATIONS]
     axes[0].bar(ABLATIONS, [m / mib for m, _ in peak], yerr=[s / mib for _, s in peak], capsize=4)
-    budget = float(select(real, "ablation", "memory_aware")[0]["kv_budget_bytes"]) / mib
+    budget = float(select(real, experiment, "memory_aware")[0]["kv_budget_bytes"]) / mib
     axes[0].axhline(budget, color="red", linestyle="--", label=f"KV budget {budget:.0f} MiB")
     axes[0].set_ylabel("Peak KV cache (MiB)")
     axes[0].legend()
-    rej = [mean_std(select(real, "ablation", v), "rejection_rate") for v in ABLATIONS]
+    rej = [mean_std(select(real, experiment, v), "rejection_rate") for v in ABLATIONS]
     axes[1].bar(ABLATIONS, [m for m, _ in rej], yerr=[s for _, s in rej], capsize=4)
     axes[1].set_ylabel("Rejection rate")
-    ttft = [mean_std(select(real, "ablation", v), "ttft_p95") for v in ABLATIONS]
-    axes[2].bar(ABLATIONS, [m for m, _ in ttft], yerr=[s for _, s in ttft], capsize=4)
-    axes[2].set_ylabel("p95 TTFT (s)")
+    tok = [mean_std(select(real, experiment, v), "output_tokens_per_s") for v in ABLATIONS]
+    axes[2].bar(ABLATIONS, [m for m, _ in tok], yerr=[s for _, s in tok], capsize=4)
+    axes[2].set_ylabel("Output tok/s")
     for ax in axes:
         ax.tick_params(axis="x", rotation=20)
         ax.grid(axis="y", alpha=0.3)
-    fig.suptitle("Admission control ablation under a constrained KV budget")
+    fig.suptitle(title)
     fig.tight_layout()
-    fig.savefig(IMAGES / "admission_ablation.png", dpi=150)
+    fig.savefig(IMAGES / filename, dpi=150)
+    plt.close(fig)
+
+
+def plot_chunked_prefill() -> None:
+    path = RESULTS / "real_chunked_prefill.csv"
+    if not path.exists():
+        return
+    rows = read_rows(path)
+    measured: dict[int, list[Row]] = defaultdict(list)
+    simulated: dict[int, Row] = {}
+    for r in rows:
+        budget = int(r["max_batch_tokens"])
+        if r["kind"] == "measured":
+            measured[budget].append(r)
+        else:
+            simulated[budget] = r
+    budgets = sorted(set(measured) | set(simulated))
+    metrics = [
+        ("itl_p99_ms", "ITL p99 (ms)"),
+        ("ttft_p95", "TTFT p95 (s)"),
+        ("output_tokens_per_s", "Output tok/s"),
+    ]
+    fig, axes = plt.subplots(1, 3, figsize=(15, 4))
+    for ax, (metric, label) in zip(axes, metrics, strict=True):
+        b_m = [b for b in budgets if b in measured]
+        b_s = [b for b in budgets if b in simulated]
+        m = [fmean(float(r[metric]) for r in measured[b]) for b in b_m]
+        sd = [
+            pstdev([float(r[metric]) for r in measured[b]]) if len(measured[b]) > 1 else 0.0
+            for b in b_m
+        ]
+        s = [float(simulated[b][metric]) for b in b_s]
+        ax.errorbar(b_m, m, sd, marker="o", label="measured")
+        ax.plot(b_s, s, linestyle="--", marker="s", alpha=0.6, label="simulated")
+        ax.set_xscale("log", base=2)
+        ax.set_xlabel("max_batch_tokens (per-iteration prefill budget)")
+        ax.set_ylabel(label)
+        ax.grid(alpha=0.3)
+    axes[0].legend()
+    fig.suptitle("Chunked prefill on the real model vs simulator (20% 1024-token prompts, 4 req/s)")
+    fig.tight_layout()
+    fig.savefig(IMAGES / "chunked_prefill.png", dpi=150)
+    plt.close(fig)
+
+
+def plot_stock_comparison() -> None:
+    path = RESULTS / "stock_vs_miniserve.csv"
+    if not path.exists():
+        return
+    rows = read_rows(path)
+    scenarios = sorted({r["scenario"] for r in rows})
+    servers = ("stock_mlx_lm", "miniserve")
+    metrics = [
+        ("output_tokens_per_s", "Output tok/s"),
+        ("ttft_p95", "p95 TTFT (s)"),
+        ("goodput_per_s", "Goodput (req/s, TTFT < 2 s SLO)"),
+        ("rejection_rate", "Rejection rate"),
+    ]
+    fig, axes = plt.subplots(2, 2, figsize=(13, 8))
+    width = 0.35
+    x = list(range(len(scenarios)))
+    for ax, (metric, label) in zip(axes.flat, metrics, strict=True):
+        for i, server in enumerate(servers):
+            vals = []
+            for sc in scenarios:
+                group = [r for r in rows if r["scenario"] == sc and r["server"] == server]
+                vals.append(fmean([float(r[metric]) for r in group]) if group else 0.0)
+            positions = [xi + i * width - width / 2 for xi in x]
+            ax.bar(positions, vals, width, label=server)
+        ax.set_xticks(x, scenarios, rotation=15, ha="right")
+        ax.set_ylabel(label)
+        ax.grid(axis="y", alpha=0.3)
+    axes.flat[0].legend()
+    fig.suptitle("MiniServe vs stock mlx_lm.server over HTTP (same traces, same prompts)")
+    fig.tight_layout()
+    fig.savefig(IMAGES / "stock_vs_miniserve.png", dpi=150)
     plt.close(fig)
 
 
@@ -137,6 +218,16 @@ def main() -> None:
         plot_mix(real)
     if any(r["experiment"] == "ablation" for r in real):
         plot_ablation(real)
+    if any(r["experiment"] == "ablation_binding" for r in real):
+        plot_ablation(
+            real,
+            "ablation_binding",
+            "admission_ablation_binding.png",
+            "Admission ablation, binding 48-block budget (60/40 short/512-tok mix, "
+            "max_active_seqs=8)",
+        )
+    plot_chunked_prefill()
+    plot_stock_comparison()
     print(f"plots written to {IMAGES}")
 
 

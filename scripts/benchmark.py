@@ -1,5 +1,11 @@
 """Real-model benchmark: sequential vs static vs continuous batching, load sweep, length mix and
-admission ablation. Also replays each trace through the simulator with the fitted cost model.
+admission ablations. Also replays each trace through the simulator with the fitted cost model.
+
+Two admission experiments:
+- ablation: the original 48-block budget with max_active_seqs=4. Measured null: the active limit
+  binds before memory, so no policy differs (kept for the record).
+- ablation_binding: the fix — heavier 60/40 short/512-tok mix at 6 req/s with max_active_seqs=8,
+  so the same 48-block budget binds. Long requests reserve 36 of 48 blocks.
 
 Runs are short and randomized, with a discarded warm-up and a cooldown between runs.
 """
@@ -70,6 +76,21 @@ ABLATIONS = {
     "strict_fifo": replace(BASE, total_blocks=CONSTRAINED_BLOCKS, max_bypass=0),
     "no_admission_control": replace(BASE, total_blocks=4096),
 }
+# A binding variant of the ablation: with 512+64-token long requests (36 blocks each) arriving
+# at 40% of 6 req/s and max_active_seqs=8, the 48-block budget binds and the policies diverge.
+BINDING_BLOCKS = 48
+BINDING = WorkloadSpec(
+    n=24,
+    rate=6.0,
+    prompt=Mixed(((0.6, Fixed(64)), (0.4, Fixed(512)))),
+    output=Mixed(((0.6, Fixed(32)), (0.4, Fixed(64)))),
+    seed=SEED + 3,
+)
+ABLATION_BINDING = {
+    "memory_aware": replace(BASE, total_blocks=BINDING_BLOCKS, max_active_seqs=8, max_bypass=8),
+    "strict_fifo": replace(BASE, total_blocks=BINDING_BLOCKS, max_active_seqs=8, max_bypass=0),
+    "no_admission_control": replace(BASE, total_blocks=4096, max_active_seqs=8),
+}
 
 
 @dataclass(frozen=True)
@@ -96,6 +117,9 @@ def build_cells(only: set[str]) -> list[Cell]:
             cells.append(
                 Cell("ablation", name, CONSTRAINED.rate, cfg, CONSTRAINED, CONSTRAINED_BLOCKS)
             )
+    if "ablation_binding" in only:
+        for name, cfg in ABLATION_BINDING.items():
+            cells.append(Cell("ablation_binding", name, BINDING.rate, cfg, BINDING, BINDING_BLOCKS))
     return cells
 
 
@@ -242,7 +266,9 @@ async def main_async(args: argparse.Namespace) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model", default=DEFAULT_MODEL)
-    parser.add_argument("--only", nargs="+", default=["sweep", "mix", "ablation"])
+    parser.add_argument(
+        "--only", nargs="+", default=["sweep", "mix", "ablation", "ablation_binding"]
+    )
     parser.add_argument("--repeats", type=int, default=3)
     parser.add_argument("--requests", type=int, default=0, help="override requests per trace")
     parser.add_argument("--cooldown", type=float, default=3.0)

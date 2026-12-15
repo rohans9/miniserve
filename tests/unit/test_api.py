@@ -81,6 +81,29 @@ async def test_completions_shape_and_stream_matches_non_stream(started: EngineSe
     assert chunks[-1]["choices"][0]["finish_reason"] == "length"
 
 
+async def test_completions_stream_include_usage(started: EngineService) -> None:
+    """With stream_options.include_usage, a usage chunk precedes [DONE] (OpenAI-style)."""
+    payload = {
+        "prompt": "hello",
+        "max_tokens": 6,
+        "seed": 2,
+        "stream": True,
+        "stream_options": {"include_usage": True},
+    }
+    async with (
+        client_for(started) as client,
+        client.stream("POST", "/v1/completions", json=payload) as r,
+    ):
+        events = await sse_events(r)
+    assert events[-1] == "[DONE]"
+    usage = json.loads(events[-2])
+    assert usage["choices"] == []
+    assert usage["usage"]["prompt_tokens"] == 5
+    assert usage["usage"]["completion_tokens"] >= 1
+    final = json.loads(events[-3])
+    assert final["choices"][0]["finish_reason"] == "length"
+
+
 async def test_generate_stream_sends_deltas(started: EngineService) -> None:
     async with (
         client_for(started) as client,
@@ -110,17 +133,26 @@ async def test_backpressure_returns_429() -> None:
     await service.start()
     try:
         async with client_for(service) as client:
+            # Fill the single active slot first so the queue state is settled before the
+            # burst. Firing all six at once races on whether the engine has already pulled
+            # the first request out of the queue when later handlers check capacity.
+            first = asyncio.create_task(
+                client.post("/generate", json={"prompt": "hello", "max_tokens": 20})
+            )
+            await wait_for(lambda: service.status()["active"] == 1)
             replies = await asyncio.gather(
                 *[
                     client.post("/generate", json={"prompt": "hello", "max_tokens": 20})
-                    for _ in range(6)
+                    for _ in range(5)
                 ]
             )
-        codes = sorted(r.status_code for r in replies)
-        assert codes.count(200) >= 2
-        assert codes.count(429) >= 1
-        assert all(r.headers.get("retry-after") == "1" for r in replies if r.status_code == 429)
-        assert service.status()["rejected"] == codes.count(429)
+            # The engine cannot drain the queue while the active slot is busy decoding
+            # (~1 s of steps), so exactly one burst member queues and the rest bounce.
+            codes = sorted(r.status_code for r in replies)
+            assert codes == [200, 429, 429, 429, 429]
+            assert all(r.headers.get("retry-after") == "1" for r in replies if r.status_code == 429)
+            assert service.status()["rejected"] == codes.count(429)
+            assert (await first).status_code == 200
     finally:
         await service.stop()
 
