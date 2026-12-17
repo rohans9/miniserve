@@ -10,3 +10,6 @@ MiniServe*Plan.md
 .hypothesis/
 rust/target/
 *.so
+
+# Agent session config (intentionally untracked)
+.zcode/
