@@ -16,26 +16,37 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Any
 
-import mlx.core as mx
-
 from miniserve.backends.base import empty_prefix_cache_stats
 
 
 class PrefixCache:
     """Reusable prompt-prefix KV store backed by `mlx_lm.models.cache.LRUPromptCache`."""
 
-    def __init__(self, model_key: str, max_entries: int) -> None:
+    def __init__(self, model_key: str, max_entries: int, max_bytes: int | None = None) -> None:
         if max_entries < 1:
             raise ValueError("max_entries must be >= 1")
+        if max_bytes is not None and max_bytes < 0:
+            raise ValueError("max_bytes must be >= 0")
         from mlx_lm.models.cache import LRUPromptCache
 
         self._model_key = model_key
-        self._lru = LRUPromptCache(max_size=max_entries)
+        # Byte-capped entries keep the cache's real footprint explicit: the block
+        # budget does not see stored entries, so an unbounded cache would widen the
+        # real-vs-accounted gap by their full size. A cap of 0 keeps no entries; the
+        # default is mlx_lm's own "unbounded" sentinel.
+        self._lru = LRUPromptCache(
+            max_size=max_entries, max_bytes=max_bytes if max_bytes is not None else (1 << 63)
+        )
         self._stats = empty_prefix_cache_stats()
 
     @property
     def enabled(self) -> bool:
         return True
+
+    @property
+    def nbytes(self) -> int:
+        """Real bytes held by stored entries (the block budget does not count these)."""
+        return int(self._lru.nbytes)
 
     def lookup(self, prompt: Sequence[int]) -> tuple[list[Any] | None, int]:
         """Longest cached prefix of `prompt`; returns `(caches, hit_len)` or `(None, 0)`.
@@ -70,6 +81,7 @@ def _copy_caches(caches: list[Any]) -> list[Any]:
     `mx.concatenate` always allocates, so stored entries never alias a live
     sequence's cache even though mlx_lm grows caches by in-place slice writes.
     """
+    import mlx.core as mx  # lazy so importing this module needs no MLX (CI has none)
     from mlx_lm.models.cache import KVCache
 
     out = []

@@ -23,6 +23,7 @@ from miniserve.backends.prefix_cache import PrefixCache
 from tests.real_model.test_batched_backend import Job, alone, run_schedule
 
 MODEL = "mlx-community/Llama-3.2-1B-Instruct-4bit"
+KV_BYTES_PER_TOKEN = 32_768  # 2 x 16 layers x 8 KV heads x 64 head_dim x 2 B
 GREEDY = SamplingParams()
 SHARED_TEXT = "The quick brown fox jumps over the lazy dog near the river bank. " * 30
 SUFFIXES = [
@@ -50,6 +51,20 @@ def cold() -> Iterator[BatchedMLXBackend]:
 def hot_single() -> Iterator[MLXBackend]:
     mx.set_memory_limit(6 * 1024**3)
     yield MLXBackend.from_pretrained(MODEL)
+
+
+@pytest.fixture(scope="module")
+def cache_capped() -> Iterator[BatchedMLXBackend]:
+    """Byte cap of 1: below one entry, so the LRU keeps nothing after each insert."""
+    mx.set_memory_limit(6 * 1024**3)
+    yield BatchedMLXBackend.from_pretrained(MODEL, prefix_cache_max_bytes=1)
+
+
+@pytest.fixture(scope="module")
+def cache_zero() -> Iterator[BatchedMLXBackend]:
+    """Byte cap of 0 must mean 'keep no entries', not fall through to unbounded."""
+    mx.set_memory_limit(6 * 1024**3)
+    yield BatchedMLXBackend.from_pretrained(MODEL, prefix_cache_max_bytes=0)
 
 
 @pytest.fixture(scope="module")
@@ -187,3 +202,37 @@ class TestSharedPrefixEquivalence:
         assert got == expected
         assert hot_single.prefix_cache_stats()["hits"] >= 1
         assert hot_single.cache_bytes() == 0
+
+
+class TestPrefixCacheByteAccounting:
+    """Stored entries are real bytes the block budget never counts; pin their size and caps.
+
+    `LRUPromptCache.fetch_nearest_cache` deep-copies on every hit, so a cache-hit request's
+    own KV equals a miss's — the only *extra* real memory is the stored entries themselves.
+    """
+
+    def test_stored_entry_bytes_equal_tokens_times_kv_bytes_per_token(
+        self, hot: BatchedMLXBackend
+    ) -> None:
+        prompt = hot.tokenize("Quiet zephyrus migration tensor, 31 steps onward.")
+        before = hot.prefix_cache_bytes()
+        alone(hot, prompt, 4, GREEDY)
+        # A stored copy is sliced to exactly the prefill offset — no 256-token rounding.
+        assert hot.prefix_cache_bytes() - before == len(prompt) * KV_BYTES_PER_TOKEN
+        assert hot.cache_bytes() == 0  # per-sequence KV released; only the entry remains
+
+    def test_byte_cap_below_one_entry_stores_nothing(self, cache_capped: BatchedMLXBackend) -> None:
+        prompt = cache_capped.tokenize("Odd penguin bureaucracy, revisited at dawn.")
+        alone(cache_capped, prompt, 4, GREEDY)
+        assert cache_capped.prefix_cache_bytes() == 0
+        before = cache_capped.prefix_cache_stats()
+        alone(cache_capped, prompt, 4, GREEDY)  # identical prompt must miss: nothing kept
+        assert cache_capped.prefix_cache_stats()["hits"] - before["hits"] == 0
+
+    def test_zero_byte_cap_means_cap_at_nothing_not_unbounded(
+        self, cache_zero: BatchedMLXBackend
+    ) -> None:
+        prompt = cache_zero.tokenize("Seven lanky octopuses juggling notebooks.")
+        alone(cache_zero, prompt, 4, GREEDY)
+        assert cache_zero.prefix_cache_bytes() == 0
+        assert cache_zero.prefix_cache_stats()["inserts"] >= 1  # insert happened, then evicted

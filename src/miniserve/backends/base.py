@@ -86,3 +86,12 @@ class ModelBackend(ABC):
     def prefix_cache_stats(self) -> dict[str, int]:
         """Cumulative prefix-reuse counters (zeros when the backend has no prefix cache)."""
         return empty_prefix_cache_stats()
+
+    def prefix_cache_bytes(self) -> int:
+        """Real bytes held by stored prefix-cache entries (0 without a prefix cache).
+
+        These bytes are invisible to the block budget, which counts only per-request
+        reservations; expose them so the real-vs-accounted gap stays observable and
+        the cache can be byte-capped.
+        """
+        return 0

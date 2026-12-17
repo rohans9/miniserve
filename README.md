@@ -10,8 +10,9 @@ a load generator and benchmarks, not batching itself. See
 Rust schedulers, simulator, MLX single-sequence and continuous-batching backends, HTTP API
 (OpenAI-style `/v1/completions`, SSE streaming, backpressure, Prometheus metrics), load generator, and
 benchmark/soak scripts. Greedy batched output matches a single-sequence reference. Recorded results:
-54-run benchmark + soak, head-to-head vs stock `mlx_lm.server`, real-model chunked-prefill sweep, binding
-admission ablation, shared-prefix caching benchmark — see [the benchmark report](docs/benchmark_report.md), the
+54-run benchmark + soak, head-to-head vs stock `mlx_lm.server` and vs `llama.cpp` (Metal), real-model
+chunked-prefill sweep, binding admission ablation, shared-prefix caching benchmark — see
+[the benchmark report](docs/benchmark_report.md), the
 [writeup](docs/writeup.md) and [operations evidence](docs/operations.md).
 
 ## Results at a glance
@@ -24,6 +25,7 @@ admission ablation, shared-prefix caching benchmark — see [the benchmark repor
 | Long-prompt stalls (chunked prefill, budget 128) | Worst-case decode stall 252.1 → 43.8 ms (~6×) for −3% throughput |
 | Admission control, binding 24 MiB budget | Bounded bypass beats strict FIFO (+4.3% tok/s, −8% TTFT p95); no admission control exceeds the budget 8× |
 | Shared system prefix (512 tok) | TTFT p50 8.8× lower (55 vs 482 ms), p95 8.2× lower, +9% tok/s; ~0 cost on distinct prompts |
+| Cross-framework (`llama.cpp` Q4_K_M/Metal vs MLX 4-bit) | Throughput parity (+0.8–1.6%); MiniServe tail wins: TTFT p95 up to 2.8× lower, ITL p99 4.4× lower on mixed lengths |
 | KV memory prediction | 0% error vs `cache.nbytes`; +56% mixed-batch padding overhead found and bounded |
 
 ![Rate sweep](docs/images/rate_sweep.png)
@@ -70,7 +72,7 @@ FastAPI layer ──► RequestManager (lifecycle, queue, streams)
 | 0 | Model check, baseline, `mlx-lm` reuse analysis, scaffold, state machine | Done |
 | 1 | Block manager, FIFO scheduler with memory-aware admission, simulator, MLX continuous batching, API, load generator, metrics, benchmark report | Done |
 | 2 | Rust scheduler and block manager (PyO3), differential and property tests, chunked-prefill and block-size ablations | Done (Rust core, simulated ablations, stock `mlx_lm.server` baseline, binding admission ablation, real-model chunked prefill), see [Tier 2 report](docs/tier2_report.md) and [benchmark report](docs/benchmark_report.md) |
-| 3 | Stretch: `llama.cpp` baseline, extra scheduling policies, prefix caching | Prefix caching implemented, benchmarked and verified (greedy equivalence, [ADR 0003](docs/adr/0003-prefix-caching.md), [benchmark report](docs/benchmark_report.md)); `llama.cpp` baseline pending |
+| 3 | Stretch: `llama.cpp` baseline, extra scheduling policies, prefix caching | Done: prefix caching (implemented, benchmarked, verified — [ADR 0003](docs/adr/0003-prefix-caching.md)) and the `llama.cpp` (Metal) baseline ([benchmark report](docs/benchmark_report.md)); extra scheduling policies not pursued |
 
 Each tier starts only after the previous one is tested and benchmarked.
 
@@ -136,6 +138,12 @@ pytest -m mlx
 
 - KV management is accounting over contiguous caches, not PagedAttention. In mixed-length batches `mlx-lm` pads
   every row to the longest, so real KV memory can exceed the block accounting; keep a safety margin
-  ([details](docs/kv_accounting.md)).
+  ([details](docs/kv_accounting.md)). Stored prefix-cache entries add the same kind of unaccounted real memory
+  (8 × 512-token entries ≈ 128 MiB); they are exported as `miniserve_prefix_cache_bytes` and capped by
+  `serve.py --prefix-cache-max-bytes`.
 - Prefill runs per sequence, then the sequence joins the shared batch.
 - Single model, single machine, synthetic prompts in benchmarks.
+
+## License
+
+[MIT](LICENSE)

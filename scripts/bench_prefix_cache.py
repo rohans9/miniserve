@@ -108,6 +108,7 @@ def row_for(
     outcome: RunOutcome,
     stats_before: dict[str, int],
     stats_after: dict[str, int],
+    prefix_cache_bytes: int = 0,
 ) -> dict[str, Any]:
     s = outcome.summary
     done = [r for r in outcome.results if r.status == "completed"]
@@ -132,6 +133,10 @@ def row_for(
         "peak_cache_bytes": outcome.peak_cache_bytes,
         "blocks_used_at_end": outcome.blocks_used_at_end,
         "cache_bytes_at_end": outcome.cache_bytes_at_end,
+        # Stored prefix-cache entries are real bytes outside both `peak_cache_bytes`
+        # (per-sequence KV only) and the block budget; measured once all sequences
+        # have been released, so this is exactly the cache's resident footprint.
+        "prefix_cache_bytes_at_end": prefix_cache_bytes,
     }
 
 
@@ -153,6 +158,7 @@ async def run_variant(
                 before = backend.prefix_cache_stats()
                 outcome = await run_real(backend, CONFIG, trace, prompt_fn=prompt_fn)
                 after = backend.prefix_cache_stats()
+                prefix_bytes = backend.prefix_cache_bytes()
                 break
             except WatchdogTripped as exc:
                 print(f"  watchdog tripped ({exc}); attempt {attempt}/{MAX_ATTEMPTS}", flush=True)
@@ -160,13 +166,14 @@ async def run_variant(
             raise SystemExit(f"watchdog tripped {MAX_ATTEMPTS} times; stopping")
         if outcome.blocks_used_at_end or outcome.cache_bytes_at_end:
             raise SystemExit(f"leak after {variant} r{repeat}: {outcome.blocks_used_at_end} blocks")
-        rows.append(row_for(variant, repeat, outcome, before, after))
+        rows.append(row_for(variant, repeat, outcome, before, after, prefix_bytes))
         r = rows[-1]
         print(
             f"[{variant}] r{repeat}: tok/s={r['output_tokens_per_s']:6.1f}  "
             f"ttft p50/p95={r['ttft_p50']:.3f}/{r['ttft_p95']:.3f}s  "
             f"hits={r['prefix_hits']} reused={r['prefix_tokens_reused']} "
-            f"({r['prefix_hit_fraction'] * 100:.0f}% of prompt tokens)",
+            f"({r['prefix_hit_fraction'] * 100:.0f}% of prompt tokens)  "
+            f"prefix cache={r['prefix_cache_bytes_at_end'] / 2**20:.1f} MiB",
             flush=True,
         )
         write_merged(RESULTS / "prefix_cache.csv", rows)

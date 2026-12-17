@@ -68,21 +68,36 @@ def _materialize(model: Any) -> None:
 
 
 class MLXBackend(ModelBackend):
-    def __init__(self, model: Any, tokenizer: Any, prefix_cache_entries: int = 8) -> None:
+    def __init__(
+        self,
+        model: Any,
+        tokenizer: Any,
+        prefix_cache_entries: int = 8,
+        prefix_cache_max_bytes: int | None = None,
+    ) -> None:
         self._model = model
         self._tokenizer = tokenizer
         self._seqs: dict[int, _SeqState] = {}
         self._prefix = (
-            PrefixCache(f"miniserve:{id(model)}", prefix_cache_entries)
+            PrefixCache(
+                f"miniserve:{id(model)}", prefix_cache_entries, max_bytes=prefix_cache_max_bytes
+            )
             if prefix_cache_entries > 0
             else None
         )
 
     @classmethod
-    def from_pretrained(cls, repo: str, *, prefix_cache_entries: int = 8) -> Self:
+    def from_pretrained(
+        cls, repo: str, *, prefix_cache_entries: int = 8, prefix_cache_max_bytes: int | None = None
+    ) -> Self:
         model, tokenizer, *_ = load(repo)
         _materialize(model)
-        return cls(model, tokenizer, prefix_cache_entries=prefix_cache_entries)
+        return cls(
+            model,
+            tokenizer,
+            prefix_cache_entries=prefix_cache_entries,
+            prefix_cache_max_bytes=prefix_cache_max_bytes,
+        )
 
     @property
     def eos_token_ids(self) -> frozenset[int]:
@@ -156,6 +171,9 @@ class MLXBackend(ModelBackend):
 
     def prefix_cache_stats(self) -> dict[str, int]:
         return self._prefix.stats() if self._prefix is not None else empty_prefix_cache_stats()
+
+    def prefix_cache_bytes(self) -> int:
+        return self._prefix.nbytes if self._prefix is not None else 0
 
     def _decode_one(self, seq_id: int) -> DecodeOutput:
         s = self._seqs[seq_id]

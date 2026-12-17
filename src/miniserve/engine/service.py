@@ -100,6 +100,10 @@ class EngineService:
         self._g_tokens = r.gauge("miniserve_kv_tokens_in_use", "Cached tokens in active sequences")
         self._g_total = r.gauge("miniserve_kv_blocks_total", "KV blocks in the pool")
         self._g_cache = r.gauge("miniserve_kv_cache_bytes", "Bytes held by backend KV caches")
+        self._g_prefix_bytes = r.gauge(
+            "miniserve_prefix_cache_bytes",
+            "Bytes held by stored prefix-cache entries (not counted by the block budget)",
+        )
         self._m_prefix_hits = r.counter(
             "miniserve_prefix_cache_hits_total", "Requests that reused a cached prompt prefix"
         )
@@ -279,6 +283,8 @@ class EngineService:
         self._g_used.set(st.used_blocks)
         self._g_tokens.set(st.tokens_in_use)
         self._g_cache.set(self._backend.cache_bytes())
+        prefix_bytes = self._backend.prefix_cache_bytes()
+        self._g_prefix_bytes.set(prefix_bytes)
         prefix_stats = self._backend.prefix_cache_stats()
         for key, metric in (
             ("hits", self._m_prefix_hits),
@@ -297,6 +303,7 @@ class EngineService:
             "blocks_used": st.used_blocks,
             "blocks_free": st.free_blocks,
             "tokens_in_use": st.tokens_in_use,
+            "prefix_cache_bytes": prefix_bytes,
             "scheduler_seconds": self._engine.scheduler_seconds,
             "iterations": self._engine.iterations,
             "completed": st.completed,

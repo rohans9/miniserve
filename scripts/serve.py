@@ -32,11 +32,20 @@ def main() -> None:
         default=8,
         help="prompt-prefix KV entries kept for reuse (0 disables prefix caching)",
     )
+    parser.add_argument(
+        "--prefix-cache-max-bytes",
+        type=int,
+        default=None,
+        help="byte cap on stored prefix-cache entries; the least recently used entries are "
+        "evicted past it (default: no byte cap, only the entry count)",
+    )
     parser.add_argument("--rust", action="store_true", help="use the Rust scheduler core")
     args = parser.parse_args()
 
     backend = BatchedMLXBackend.from_pretrained(
-        args.model, prefix_cache_entries=args.prefix_cache_entries
+        args.model,
+        prefix_cache_entries=args.prefix_cache_entries,
+        prefix_cache_max_bytes=args.prefix_cache_max_bytes,
     )
     config = SchedulerConfig(
         total_blocks=args.total_blocks,

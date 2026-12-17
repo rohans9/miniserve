@@ -34,6 +34,16 @@ The scheduler's block manager counts logical per-request tokens (`prompt + max_t
 `max_active_seqs × longest request`. Treat that bound as a safety margin when choosing the KV budget:
 with 4 active sequences and requests up to 2,304 tokens it is about 288 MiB.
 
+## Prefix-cache entries
+
+An enabled prefix cache holds stored entries that appear in **neither** the block accounting nor the
+per-sequence `cache_bytes()` total: one 512-token entry is `512 × 32,768 B = 16 MiB`, so the default
+8-entry cache is up to 128 MiB on top of the reservations. This is pure overhead, not capacity:
+`LRUPromptCache.fetch_nearest_cache` deep-copies the entry on every hit, so a cache-hit request's own
+KV is that of an identical miss ([ADR 0003](adr/0003-prefix-caching.md)). The footprint is exported
+as `miniserve_prefix_cache_bytes` and bound by `prefix_cache_max_bytes` (LRU eviction past the cap,
+`0` keeps no entries); pick the cap together with the batch-padding margin above.
+
 ## Cost model
 
 `scripts/fit_cost_model.py` fits `step_time = fixed + per_decode_seq × B + per_prefill_token × P`

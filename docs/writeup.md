@@ -135,6 +135,7 @@ from the scheduler being fast; they come from it deciding *what runs next*.
 .venv/bin/python scripts/bench_chunked_prefill.py              # real chunked-prefill sweep
 .venv/bin/python scripts/bench_prefix_cache.py --cooldown 5    # shared-prefix cache on/off
 .venv/bin/python scripts/bench_stock_mlx.py                    # head-to-head over HTTP
+.venv/bin/python scripts/bench_llamacpp.py                     # llama.cpp (Metal) baseline
 .venv/bin/python scripts/soak.py                               # 3-min leak/flatness soak
 .venv/bin/python scripts/plot_benchmarks.py                    # docs/images/*.png
 ```

@@ -2,6 +2,8 @@
 
 - Status: accepted
 - Date: 2026-12-15
+- Amended: 2026-12-17 — stored-entry byte accounting added; the per-request "slack"
+  consequence was wrong and is corrected below (see Consequences).
 
 ## Context
 
@@ -38,19 +40,36 @@ Two designs were considered:
 6. Expose counters, not configuration surface, in the metrics: `hits`,
    `tokens_reused`, `inserts` (backend `prefix_cache_stats()`), surfaced as
    `miniserve_prefix_cache_hits_total` and `miniserve_prefix_cache_tokens_reused_total`.
-   `prefix_cache_entries` (default 8, `0` disables) bounds memory: one entry holds the
-   full-prompt KV, so 8 × 512-token prompts ≈ 128 MiB.
+   `prefix_cache_entries` (default 8, `0` disables) bounds the entry count. Amended: stored
+   entries are also byte-visible and byte-capped — `prefix_cache_bytes()` feeds
+   `miniserve_prefix_cache_bytes` and the `/scheduler/status` snapshot, and
+   `prefix_cache_max_bytes` (default unbounded, `0` keeps no entries) makes `LRUPromptCache`
+   evict least-recently-used entries past the cap. One entry holds the full-prompt KV, so
+   8 × 512-token prompts ≈ 128 MiB.
 
 ## Consequences
 
-- TTFT for cache-hit requests drops by the prefill time of the matched prefix; KV memory
-  per hit request is smaller in practice, but the *accounted* reservation is unchanged —
-  the gap is slack, not a correctness risk (the opposite direction of the padding issue in
-  [KV accounting](../kv_accounting.md)).
+- TTFT for cache-hit requests drops by the prefill time of the matched prefix. KV memory per
+  hit request does **not** shrink: `LRUPromptCache.fetch_nearest_cache` deep-copies the
+  stored entry on every fetch (`cache.py:1656/1666/1672`), so a hit request owns a private
+  full-prefix copy and its real KV is that of an identical miss. The cache saves prefill
+  compute, not KV bytes; the unchanged reservation stays a sound upper bound, and there is
+  no per-request slack to reclaim. (An earlier version of this ADR called the gap "slack";
+  that was wrong.)
+- The cache's own footprint is real memory *outside* the block budget — the same direction
+  as the padding issue in [KV accounting](../kv_accounting.md): real memory exceeds what the
+  accounting counts. It is now observable (`prefix_cache_bytes()` →
+  `miniserve_prefix_cache_bytes`) and bounded (`prefix_cache_max_bytes`); size the cap
+  together with the KV-budget safety margin.
 - Concurrent same-prefix requests can miss: a lookup happens at admission, before an
   earlier identical prompt has finished prefilling and inserted. Mitigation (batching
   lookups at iteration boundaries) is deferred.
-- Design 2 (shared accounting) remains future work; it must revisit the no-preemption
-  guarantee and the Rust differential suite together.
+- Design 2 (vLLM-APC-style shared accounting) was re-examined and rejected on contiguous
+  per-layer caches. Because fetches deep-copy, reducing a hit request's reservation to
+  suffix + `max_tokens` would silently under-count real memory by the whole prefix per hit
+  request — over-admitting exactly on shared-prefix load, the workload where it matters
+  most. A shared-head + private-tail layout would make reservations honest again but is
+  inexpressible without paged KV or copy-on-write, i.e. outside this project's level-1
+  accounting scope (ADR 0001).
 - The `test_cache_bytes_match_model_config` contract applies to full prefills; it runs on
   a prefix-cache-disabled backend.

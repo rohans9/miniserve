@@ -56,6 +56,7 @@ When prefix caching is enabled (default; `serve.py --prefix-cache-entries 0` dis
 |---|---|
 | `miniserve_prefix_cache_hits_total` | Requests whose prompt matched a cached prefix |
 | `miniserve_prefix_cache_tokens_reused_total` | Prompt tokens adopted from the cache instead of prefilled |
+| `miniserve_prefix_cache_bytes` | Bytes held by stored cache entries — real memory outside the block budget; cap it with `serve.py --prefix-cache-max-bytes` |
 
 Design and guarantees: [ADR 0003](adr/0003-prefix-caching.md).
 

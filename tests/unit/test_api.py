@@ -260,6 +260,17 @@ async def test_client_disconnect_over_http_cancels_request() -> None:
         await asyncio.to_thread(thread.join, 10)
 
 
+async def test_prefix_cache_bytes_is_exported(started: EngineService) -> None:
+    # The simulated backend has no prefix cache, so the value is zero; what matters is that
+    # stored-entry bytes, which the block budget never counts, have an exported home.
+    async with client_for(started) as client:
+        await wait_for(lambda: "prefix_cache_bytes" in started.status())
+        assert started.status()["prefix_cache_bytes"] == 0
+        assert (await client.get("/scheduler/status")).json()["prefix_cache_bytes"] == 0
+        metrics = (await client.get("/metrics")).text
+        assert "miniserve_prefix_cache_bytes 0" in metrics
+
+
 async def test_health_reports_unavailable_when_not_running() -> None:
     service = make_service()
     async with client_for(service) as client:

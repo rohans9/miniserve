@@ -142,8 +142,15 @@ shared-prefix prompts with the cache disabled (`entries=0`):
   the cold first request (11776 = 23 × 512). ~83% of prompt tokens are served from cache (the
   512-token prefix over 576–640-token prompts).
 - Overhead check: the control (cache on, nothing shared) matches cache-off within 1% — the cache
-  costs nothing when it does not hit. Peak KV with cached entries is ~103 MiB vs 101 MiB — about
-  3 MiB for 8 entries.
+  costs nothing when it does not hit.
+- Stored cache entries are real bytes outside the per-sequence `cache_bytes` total (hence outside
+  the `peak_cache_bytes` column above) and outside the block budget. They are measured separately
+  as `prefix_cache_bytes_at_end` (added 2026-12-17; rerun the script to populate this table's
+  rows). By arithmetic from the verified 32,768 B/token: one stored 512-token entry ≈ 16 MiB, so
+  the default 8-entry cache is ≈ 128 MiB real memory unless `--prefix-cache-max-bytes` caps it
+  ([ADR 0003](adr/0003-prefix-caching.md)). An earlier version of this section inferred "~3 MiB for
+  8 entries" from the `peak_cache_bytes` delta — that metric cannot see stored entries and the
+  inference was wrong.
 - Design: [ADR 0003](adr/0003-prefix-caching.md).
 
 ### Head-to-head vs stock `mlx_lm.server` (`stock_vs_miniserve.png`)
@@ -170,6 +177,32 @@ keeps batching active) on identical English prose prompts (`benchmarks/results/s
 - Under `overload_burst`, stock `mlx_lm.server` queues unboundedly and lands just past the 2 s TTFT
   SLO (p95 2.05 s, p99 2.06 s); MiniServe sheds excess load with `429 + Retry-After`, holding TTFT
   p95 at 0.64 s (3.2× lower) and lifting goodput by +16% (6.36 vs 5.48 req/s).
+
+### Cross-framework baseline: `llama.cpp` `llama-server` (Metal)
+
+Same protocol as the stock comparison — identical OpenAI `/v1/completions` SSE client on the same
+traces and prose prompts — but a different engine and quantization: `llama-server` running
+`bartowski/Llama-3.2-1B-Instruct-GGUF:Q4_K_M` with Metal kernels vs MiniServe's MLX 4-bit
+(`benchmarks/results/llamacpp_vs_miniserve.csv`, single run per cell, recorded 2026-12-17). A
+reference point, not an apples-to-apples shootout; no overload scenario (llama.cpp's slot
+queueing model differs).
+
+| Scenario | Server | tok/s | TTFT p50/p95/p99 (s) | ITL p99 (ms) | E2E p95 (s) | Goodput (req/s) | Prometheus `/metrics` |
+|---|---|---:|---|---:|---:|---:|---|
+| `normal_rate8` (8 req/s) | llama.cpp (Q4_K_M, Metal) | 169.4 | 0.051 / 0.386 / 0.522 | 47.1 | 0.97 | 3.79 | no (404) |
+| `normal_rate8` (8 req/s) | **MiniServe** | **170.8** | 0.053 / **0.138** / **0.265** | **36.6** | **0.65** | **3.82** | **yes (200)** |
+| `mix_rate3` (3 req/s) | llama.cpp (Q4_K_M, Metal) | 135.3 | 0.037 / 0.200 / 0.239 | 131.9 | 1.23 | 3.53 | no (404) |
+| `mix_rate3` (3 req/s) | **MiniServe** | **137.5** | 0.040 / **0.185** / **0.213** | **30.2** | **0.85** | **3.59** | **yes (200)** |
+
+- Throughput is parity across frameworks (+0.8–1.6% for MiniServe): a Rust/Metal GGUF engine and
+  the MLX engine land within 2% of each other on this 1B model.
+- TTFT p50 is parity (llama.cpp is marginally ahead on the mix); the difference is the tail —
+  TTFT p95 2.8× lower on MiniServe under uniform load, and **ITL p99 4.4× lower on the
+  mixed-length workload** (30.2 vs 131.9 ms): llama.cpp's slot handling stalls decodes longer
+  when 512-token prompts land mid-stream.
+- E2E p95 is 1.4–1.5× lower on MiniServe in both scenarios.
+- Operational surface: MiniServe exposes Prometheus `/metrics` and rejection/backpressure
+  semantics; `llama-server` returns 404 on `/metrics`.
 
 ### Simulated vs measured
 
