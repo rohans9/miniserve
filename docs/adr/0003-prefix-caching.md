@@ -45,7 +45,8 @@ Two designs were considered:
    `miniserve_prefix_cache_bytes` and the `/scheduler/status` snapshot, and
    `prefix_cache_max_bytes` (default unbounded, `0` keeps no entries) makes `LRUPromptCache`
    evict least-recently-used entries past the cap. One entry holds the full-prompt KV, so
-   8 × 512-token prompts ≈ 128 MiB.
+   8 × 512-token prompts ≈ 128 MiB (measured 152 MiB for the benchmark's 576–640-token
+   prompts).
 
 ## Consequences
 

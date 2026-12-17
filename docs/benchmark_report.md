@@ -130,24 +130,23 @@ suffix, outputs 32–64 tok, mean of 2 repeats (`benchmarks/results/prefix_cache
 the same trace with all-distinct prompts and the cache on (overhead check); the `off` variant runs the
 shared-prefix prompts with the cache disabled (`entries=0`):
 
-| Variant | Output tok/s | Goodput (req/s) | TTFT p50/p95 (s) | Hits | Tokens reused | Hit fraction |
-|---|---:|---:|---|---:|---:|---:|
-| control (distinct prompts, cache on) | 161.2±0.7 | 3.50 | 0.515 / 1.292 | 0 | 0 | 0% |
-| prefix cache off | 162.9±0.0 | 3.54 | 0.482 / 1.223 | 0 | 0 | 0% |
-| **prefix cache on** | **177.2±0.1** | **3.85** | **0.055 / 0.150** | 23–24 / 24 | 11776–12288 | 81–85% |
+| Variant | Output tok/s | Goodput (req/s) | TTFT p50/p95 (s) | Hits | Tokens reused | Hit fraction | Cache bytes |
+|---|---:|---:|---|---:|---:|---:|---:|
+| control (distinct prompts, cache on) | 158.8±1.1 | 3.45 | 0.548 / 1.481 | 0 | 0 | 0% | 152.0 MiB |
+| prefix cache off | 159.7±0.9 | 3.47 | 0.551 / 1.443 | 0 | 0 | 0% | 0 |
+| **prefix cache on** | **177.0±0.2** | **3.84** | **0.056 / 0.190** | 23–24 / 24 | 11776–12288 | 81–85% | 152.0 MiB |
 
-- Identical prompts, cache on vs off: **TTFT p50 8.8× lower** (0.055 vs 0.482 s), p95 8.2× lower
-  (0.150 vs 1.223 s), **+9% throughput** (177.2 vs 162.9 tok/s) and +9% goodput.
+- Identical prompts, cache on vs off: **TTFT p50 9.8× lower** (0.056 vs 0.551 s), p95 7.6× lower
+  (0.190 vs 1.443 s), **+11% throughput** (177.0 vs 159.7 tok/s) and goodput.
 - Repeat 2 reuses the full prefix in every request (12288 = 24 × 512 tokens); repeat 1 misses only
   the cold first request (11776 = 23 × 512). ~83% of prompt tokens are served from cache (the
   512-token prefix over 576–640-token prompts).
 - Overhead check: the control (cache on, nothing shared) matches cache-off within 1% — the cache
   costs nothing when it does not hit.
-- Stored cache entries are real bytes outside the per-sequence `cache_bytes` total (hence outside
-  the `peak_cache_bytes` column above) and outside the block budget. They are measured separately
-  as `prefix_cache_bytes_at_end` (added 2026-12-17; rerun the script to populate this table's
-  rows). By arithmetic from the verified 32,768 B/token: one stored 512-token entry ≈ 16 MiB, so
-  the default 8-entry cache is ≈ 128 MiB real memory unless `--prefix-cache-max-bytes` caps it
+- Stored-entry bytes (`prefix_cache_bytes_at_end`, measured 2026-12-17): the 8-entry cache holds
+  **152.0 MiB** in every cache-enabled cell — entries store the full prompt (576–640 tokens here,
+  not just the shared prefix) — while cache-off holds 0. This is real memory outside both
+  `peak_cache_bytes` and the block budget; bound it with `--prefix-cache-max-bytes`
   ([ADR 0003](adr/0003-prefix-caching.md)). An earlier version of this section inferred "~3 MiB for
   8 entries" from the `peak_cache_bytes` delta — that metric cannot see stored entries and the
   inference was wrong.

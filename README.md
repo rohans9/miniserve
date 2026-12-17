@@ -24,7 +24,7 @@ chunked-prefill sweep, binding admission ablation, shared-prefix caching benchma
 | Continuous batching vs sequential | 2.1× tok/s at 8 req/s (290 vs 139); TTFT SLO held where sequential fails |
 | Long-prompt stalls (chunked prefill, budget 128) | Worst-case decode stall 252.1 → 43.8 ms (~6×) for −3% throughput |
 | Admission control, binding 24 MiB budget | Bounded bypass beats strict FIFO (+4.3% tok/s, −8% TTFT p95); no admission control exceeds the budget 8× |
-| Shared system prefix (512 tok) | TTFT p50 8.8× lower (55 vs 482 ms), p95 8.2× lower, +9% tok/s; ~0 cost on distinct prompts |
+| Shared system prefix (512 tok) | TTFT p50 9.8× lower (56 vs 551 ms), p95 7.6× lower, +11% tok/s; ~0 cost on distinct prompts; the 8-entry cache itself holds 152 MiB — visible and cappable |
 | Cross-framework (`llama.cpp` Q4_K_M/Metal vs MLX 4-bit) | Throughput parity (+0.8–1.6%); MiniServe tail wins: TTFT p95 up to 2.8× lower, ITL p99 4.4× lower on mixed lengths |
 | KV memory prediction | 0% error vs `cache.nbytes`; +56% mixed-batch padding overhead found and bounded |
 
