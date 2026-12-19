@@ -13,7 +13,8 @@ jobs:
       - run: pip install ./rust/miniserve-py
       - run: ruff check .
       - run: ruff format --check .
-      - run: mypy
+      # MLX is not installed here, so `type: ignore` comments on MLX calls are unused in CI.
+      - run: mypy --no-warn-unused-ignores
       # Simulated backend only; tests marked `mlx` are excluded.
       - run: pytest
   rust:
