@@ -109,7 +109,7 @@ under the same memory cap.
 
 - **Correctness is checked against a reference, not asserted**: greedy output from the
   batched backend matches single-sequence generation token for token.
-- **The Rust scheduler port (PyO3) is validated by differential testing** — 1,000 random
+- **The Rust scheduler port (PyO3) is validated by differential testing** — up to 10,000 random
   operation sequences must produce identical plans, stats, block tables and errors as the
   Python reference — and the test was verified to fail under a seeded bug (the bypass bound
   weakened from `>=` to `>`).

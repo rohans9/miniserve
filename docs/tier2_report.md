@@ -27,7 +27,7 @@ sizes ([mlx_lm_reuse.md](mlx_lm_reuse.md)).
 
 | Check | Where |
 |---|---|
-| Differential: random operation sequences, Rust vs Python (plans, stats, block tables, released ids, finished sequences, error types), 1000 examples | `tests/unit/test_rust_scheduler.py` |
+| Differential: random operation sequences, Rust vs Python (plans, stats, block tables, released ids, finished sequences, error types), up to 10,000 examples | `tests/unit/test_rust_scheduler.py` |
 | Differential: whole simulations with cancellations produce identical records | same file |
 | `EngineService` end to end on the Rust scheduler, no leaked blocks | same file |
 | Property tests (`proptest`): budget, active limit, progress, no leaks, drains to zero under random submit/cancel/step/early-stop | `rust/miniserve-core/tests/properties.rs` |

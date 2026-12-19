@@ -40,9 +40,9 @@ Full protocol, tables and caveats: [benchmark report](docs/benchmark_report.md) 
 ```
 Clients (HTTP / load generator)
         |
-FastAPI layer ──► RequestManager (lifecycle, queue, streams)
+FastAPI layer ──► EngineService (lifecycle, queue, streams)
                         |
-                 Scheduler core (Python reference, Rust port later)
+                 Scheduler core (Python reference, optional Rust port)
                  admission, batching, cancel, fairness
                    |                         |
           KV BlockManager            Metrics / logging
